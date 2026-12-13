@@ -106,6 +106,25 @@ test('module cards turn red when edited, green after confirmed apply, and red ag
   assert.equal(card.dataset.state,'dirty');assert.match(card.querySelector('.master-module-state').textContent,/Alteração pendente/);
 });
 
+test('apply locks settings and baselines only the submitted selection',()=>{
+  const {w,d,requests}=setup();const card=d.querySelector('[data-patch="camera"]');
+  card.querySelector('input[type="checkbox"]').click();const zoom=d.querySelector('#master-details input[type="number"]');zoom.value='2.4';
+  d.getElementById('master-apply').click();const sent=requests.find(r=>r.command==='apply').patches;
+  assert.equal(card.querySelector('input[type="checkbox"]').disabled,true);assert.equal(zoom.disabled,true);
+  zoom.value='5';
+  w.masterReceive({ok:true,command:'apply',filesWritten:1,filesRestored:0,modules:[{id:'camera',status:'success',message:'Patch aplicado.'}],applied:{patches:sent}});
+  assert.equal(zoom.disabled,false);assert.equal(card.dataset.state,'dirty');
+});
+
+test('stored notFound modules remain yellow after migrated resume and loading applied settings',()=>{
+  const {w,d}=setup();const applied={patches:[{id:'camera',settings:{zoom:2.4}}],result:{notFound:['camera']}};
+  w.masterReceive({ok:true,indexPath:'index',backupExists:true,applied},true);
+  const card=d.querySelector('[data-patch="camera"]');
+  assert.equal(card.dataset.state,'warning');assert.match(card.querySelector('.master-module-state').textContent,/Atenção/);
+  d.getElementById('master-load-applied').click();
+  assert.equal(card.dataset.state,'warning');
+});
+
 test('failed module is yellow, unconfirmed modules are visible, and Logs opens the safe text viewer',()=>{
   const {w,d,requests}=setup();d.querySelector('[data-patch="camera"] input').click();d.getElementById('master-apply').click();
   w.masterReceive({ok:false,status:'error',error:'transform exploded',failedModule:'camera',modules:[
@@ -127,6 +146,32 @@ test('live progress updates module and overall status without applying via the U
   assert.match(d.getElementById('master-operation-status').textContent,/2\/8/);
   assert.equal(d.querySelector('[data-patch="camera"]').dataset.state,'running');
   assert.equal(requests.filter(r=>r.command==='apply').length,0);
+});
+
+test('backend failure without module results clears running cards as unconfirmed',()=>{
+  const {w,d}=setup();const card=d.querySelector('[data-patch="camera"]');card.querySelector('input').click();d.getElementById('master-apply').click();
+  w.masterProgress({status:'running',message:'Aplicando',currentModuleId:'camera',modules:[{id:'camera',status:'running',message:'Aplicando'}]});
+  assert.equal(card.dataset.state,'running');
+  w.masterReceive({ok:false,error:'Backend failed: process exited'});
+  assert.equal(d.getElementById('master-operation-status').dataset.state,'error');
+  assert.equal(card.dataset.state,'aborted');assert.equal(d.querySelector('.master-module-result').dataset.state,'aborted');
+  assert.match(card.querySelector('.master-module-state').textContent,/Não confirmado/);
+});
+
+test('backend failure during a selection change also marks previously applied modules unconfirmed',()=>{
+  const {w,d}=setup();w.masterReceive({ok:true,indexPath:'index',applied:{patches:[{id:'camera',settings:{zoom:2.4}}]}},true);
+  const camera=d.querySelector('[data-patch="camera"]');camera.querySelector('input').click();
+  const minimap=d.querySelector('[data-patch="minimap"]');minimap.querySelector('input').click();
+  d.getElementById('master-apply').click();w.masterReceive({ok:false,error:'Backend failed: process exited'});
+  assert.equal(camera.dataset.state,'aborted');assert.equal(minimap.dataset.state,'aborted');
+  assert.equal(d.querySelectorAll('.master-module-result[data-state="aborted"]').length,2);
+});
+
+test('non-patch backend failure does not alter previously applied module states',()=>{
+  const {w,d}=setup();w.masterReceive({ok:true,indexPath:'index',applied:{patches:[{id:'camera',settings:{zoom:2.4}}]}},true);
+  const card=d.querySelector('[data-patch="camera"]');assert.equal(card.dataset.state,'applied');
+  d.getElementById('master-check').click();w.masterReceive({ok:false,error:'Status lookup failed'});
+  assert.equal(card.dataset.state,'applied');assert.equal(d.querySelectorAll('.master-module-result').length,0);
 });
 
 test('interrupted operation without backup requires verified-original acknowledgement',()=>{

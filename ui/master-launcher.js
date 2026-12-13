@@ -3,7 +3,7 @@
 (() => {
   'use strict';
   const $=id=>document.getElementById(id);
-  const state={catalog:[],views:new Map(),busy:false,selected:null,loaded:false,applied:null,monitor:false,profileSelectionLoaded:false,baseline:new Map(),baselineReady:false,lastApplied:new Set(),outcomes:new Map(),pendingSelection:new Map()};
+  const state={catalog:[],views:new Map(),busy:false,selected:null,loaded:false,applied:null,monitor:false,profileSelectionLoaded:false,baseline:new Map(),baselineReady:false,lastApplied:new Set(),outcomes:new Map(),pendingSelection:new Map(),pendingCommand:null};
   const names={operation:'Operação',camera:'Câmera',minimap:'Minimapa','color-mods':'Cores dos modificadores','monster-icons':'Ícones dos monstros','monster-hp':'Barras de vida','atlas-fog':'Névoa do Atlas',environment:'Ambiente',light:'Iluminação',shadow:'Sombras','post-process':'Filtros de tela',delirium:'Delirium',corpse:'Cadáveres',particles:'Partículas',effects:'Efeitos',mtx:'Cosméticos MTX','loading-screen':'Tela de carregamento','black-screen':'Cenário oculto','skill-sounds':'Sons de habilidades','monster-sounds':'Sons dos monstros','disable-sounds':'Sons de efeitos','compact-mod-lines':'Descrições compactas'};
   const groups=[{title:'MAPA E INTERFACE',ids:['camera','minimap','color-mods','monster-icons','monster-hp','atlas-fog','compact-mod-lines']},{title:'CENÁRIO',ids:['environment','light','shadow','post-process','delirium','corpse','loading-screen']},{title:'EFEITOS E ÁUDIO',ids:['particles','effects','mtx','black-screen','skill-sounds','monster-sounds','disable-sounds']}];
   const profiles={none:[],minimal:['minimap','atlas-fog','color-mods','monster-hp'],clarity:['minimap','atlas-fog','monster-hp','environment','post-process'],balanced:['minimap','atlas-fog','monster-hp','environment','post-process','delirium','effects','mtx'],performance:['minimap','atlas-fog','monster-hp','environment','post-process','delirium','effects','mtx','particles','shadow','light']};
@@ -23,13 +23,13 @@
   panel.querySelector('.master-top').ondblclick=headerDblClick;
   function el(tag,text,parent){const n=document.createElement(tag);if(text)n.textContent=text;if(parent)parent.append(n);return n;}
   function message(text){$('master-status').textContent=text;}
-  function busy(value){state.busy=value;panel.querySelectorAll('button').forEach(b=>b.disabled=value&&!['master-logs','master-logs-close'].includes(b.id));}
+  function busy(value){state.busy=value;panel.querySelectorAll('button').forEach(b=>b.disabled=value&&!['master-logs','master-logs-close'].includes(b.id));panel.querySelectorAll('input,select,textarea').forEach(control=>control.disabled=value);}
   function home(){document.body.classList.remove('master-game-theme');document.body.classList.add('master-home');switchCategory('launcher');if(!state.loaded&&!state.busy)send('catalog');}
   function send(command){
     if(state.busy)return;
     if(command!=='browse')busy(true);
     message(command==='catalog'?'Carregando opções…':'Executando '+command+'…');
-    if(command==='apply'||command==='restore'){state.pendingSelection=currentById();state.outcomes.clear();renderOperation({status:'running',message:command==='apply'?'Preparando os patches…':'Restaurando os arquivos originais.',modules:[]});}
+    if(command==='apply'||command==='restore'){state.pendingCommand=command;state.pendingSelection=currentById();state.outcomes.clear();renderOperation({status:'running',message:command==='apply'?'Preparando os patches…':'Restaurando os arquivos originais.',modules:[]});}
     ahkCall('MasterCommand',JSON.stringify({command,indexPath:$('master-path').value.trim(),patches:selection(),verifiedOriginals:command==='recover'&&$('master-verified').checked}));
   }
   function field(view,parent,text,key,value,type='text',min,max,step){
@@ -40,7 +40,19 @@
   function check(parent,text,checked){const label=el('label','',parent);label.className='master-switch';const input=el('input','',label);input.type='checkbox';input.checked=checked;label.append(document.createTextNode(text));return input;}
   function canonical(value){if(value===undefined)return null;if(Array.isArray(value))return value.map(canonical);if(value&&typeof value==='object')return Object.fromEntries(Object.keys(value).sort().map(k=>[k,canonical(value[k])]));return value;}
   function currentById(){return new Map(selection().map(item=>[item.id,canonical(item)]));}
-  function captureBaseline(appliedIds=[]){state.baseline=currentById();state.baselineReady=true;state.lastApplied=new Set(appliedIds);refreshStatuses();}
+  function captureBaseline(appliedIds=[],snapshot=currentById()){state.baseline=new Map(snapshot);state.baselineReady=true;state.lastApplied=new Set(appliedIds);refreshStatuses();}
+  function confirmedAppliedIds(record){const notFound=new Set(record?.result?.notFound||[]);return (record?.patches||[]).filter(p=>!notFound.has(p.id)).map(p=>p.id);}
+  function restoreRecordedWarnings(record,snapshot=currentById()){
+    for(const id of record?.result?.notFound||[])state.outcomes.set(id,{status:'warning',message:'Nenhuma correspondência no jogo; o patch não foi confirmado.',snapshot:snapshot.get(id)??null});
+  }
+  function unconfirmedModules(result){
+    if(!['apply','restore'].includes(state.pendingCommand))return [];
+    const appliedIds=(state.applied?.patches||[]).map(p=>p.id);
+    const ids=state.pendingCommand==='restore'?appliedIds:[...new Set([...state.pendingSelection.keys(),...appliedIds])];
+    const modules=ids.map(id=>({id,status:result.failedModule===id?'error':'aborted',message:result.failedModule===id?(result.error||'Falha neste módulo.'):'Resultado deste módulo não confirmado.'}));
+    if(result.failedModule&&!ids.includes(result.failedModule))modules.unshift({id:result.failedModule,status:'error',message:result.error||'Falha na operação.'});
+    return modules;
+  }
   const statusText={clean:'● Sem mudanças',dirty:'● Alteração pendente',applied:'● Aplicado',failure:'● Falha',warning:'● Atenção',aborted:'● Não confirmado',running:'… Aplicando'};
   function moduleState(id,current){
     const same=JSON.stringify(current??null)===JSON.stringify(state.baseline.get(id)??null);
@@ -66,7 +78,7 @@
     $('master-operation-status').dataset.state=status;
     const list=$('master-module-results');list.replaceChildren();
     for(const item of result.modules||[]){const row=el('div','',list);row.className='master-module-result';row.dataset.state=item.status||'pending';
-      el('strong',names[item.id]||item.id,row);el('span',item.message||item.status||'Aguardando',row);if(item.status)state.outcomes.set(item.id,{status:item.status,message:item.message||'',snapshot:state.pendingSelection.get(item.id)??null});}
+      el('strong',names[item.id]||item.id,row);el('span',item.message||item.status||'Aguardando',row);if(item.status){const snapshot=Object.hasOwn(item,'snapshot')?item.snapshot:state.pendingSelection.get(item.id)??null;state.outcomes.set(item.id,{status:item.status,message:item.message||'',snapshot});}}
     refreshStatuses();
   }
   panel.addEventListener('input',e=>{if(e.target.closest('.master-card')||e.target.closest('#master-details'))refreshStatuses();});
@@ -136,14 +148,14 @@
     }count();
   }
   window.masterReceive=(result,resumeProfile=false)=>{
-    busy(false);if(!result.ok){if(result.modules)renderOperation({status:result.status||'error',message:result.error||'Falha na operação.',modules:result.modules});else renderOperation({status:'error',message:result.error||'Falha na operação.',modules:[]});
-      const failed=names[result.failedModule]||result.failedModule;message((result.failedModule&&result.failedModule!=='operation'?'Falha no módulo "'+failed+'": ':'Falha: ')+(result.error||'sem resultado'));return;}
+    busy(false);if(!result.ok){const modules=result.modules?.length?result.modules:unconfirmedModules(result);renderOperation({status:result.status||'error',message:result.error||'Falha na operação.',modules});
+      state.pendingCommand=null;state.pendingSelection.clear();const failed=names[result.failedModule]||result.failedModule;message((result.failedModule&&result.failedModule!=='operation'?'Falha no módulo "'+failed+'": ':'Falha: ')+(result.error||'sem resultado'));return;}
     if(resumeProfile)$('master-load-migrated').hidden=false;
     if(result.migrationProfile){restoreSelection(result.migrationProfile.patches);message('Perfil completo carregado na seleção. Nenhum arquivo foi alterado; ajustes experimentais exigem Aplicar.');return;}
     if(result.selectedPath!==undefined){if(result.selectedPath){$('master-path').value=result.selectedPath;send('status');}else message('Seleção cancelada.');return;}
     if(result.patches){state.catalog=result.patches;state.loaded=true;render();message('Todas as opções desabilitadas. Nenhum patch aplicado por esta tela.');send('status');return;}
     if(result.indexPath){$('master-path').value=result.indexPath;state.applied=result.applied;$('master-recovery').hidden=!(result.interrupted&&!result.backupExists);$('master-verified').checked=false;
-      if(resumeProfile&&result.applied&&!state.profileSelectionLoaded){restoreSelection(result.applied.patches);captureBaseline((result.applied.patches||[]).map(p=>p.id));state.profileSelectionLoaded=true;}
+      if(resumeProfile&&result.applied&&!state.profileSelectionLoaded){restoreSelection(result.applied.patches);const snapshot=currentById();state.outcomes.clear();restoreRecordedWarnings(result.applied,snapshot);captureBaseline(confirmedAppliedIds(result.applied),snapshot);state.profileSelectionLoaded=true;}
       message('Jogo '+(result.gameRunning?'aberto':'fechado')+' · Backup '+(result.backupExists?'disponível':'ausente')+(result.applied?'\nÚltima operação: '+result.applied.completedUtc:'\nNenhuma aplicação registrada.')+
         (result.migrationRequired?'\nMigração pendente: restaure os patches no tiny/PoeRedux antes de aplicar aqui.':'')+(result.interrupted?'\nOperação interrompida: restaure antes de aplicar.':''));return;}
     if(result.command==='recover'){state.applied=null;$('master-recovery').hidden=true;message('Marcador liberado após sua confirmação dos originais. Esta ação não restaurou nem aplicou patches.');return;}
@@ -151,7 +163,13 @@
     if(result.modules)renderOperation({status:result.status||'success',message:result.command==='restore'?'Restauração concluída.':'Aplicação concluída.',modules:result.modules});
     message((result.command==='restore'?'Original restaurado.':'Aplicação concluída.')+'\nGravados: '+result.filesWritten+' · Restaurados: '+result.filesRestored+(result.notFound?.length?'\nNão validados: '+result.notFound.join(', '):'')+(result.notes?.length?'\n'+result.notes.join('\n'):''));
     if(result.command==='restore'){state.applied=null;state.outcomes.clear();state.lastApplied.clear();state.baselineReady=false;render();}
-    else if(result.command==='apply'){captureBaseline((result.applied?.patches||[]).map(p=>p.id));}
+    else if(result.command==='apply'){
+      if(!result.modules?.length)restoreRecordedWarnings(result.applied,state.pendingSelection);
+      const selected=new Set((result.applied?.patches||[]).map(p=>p.id));
+      const appliedIds=result.modules?.length?result.modules.filter(m=>m.status==='success'&&selected.has(m.id)).map(m=>m.id):confirmedAppliedIds(result.applied);
+      captureBaseline(appliedIds,state.pendingSelection);
+    }
+    state.pendingCommand=null;state.pendingSelection.clear();
   };
   window.masterProgress=progress=>{if(!progress)return;renderOperation(progress);};
   window.masterLogsReceive=result=>{const dialog=$('master-logs-dialog'),raw=String(result?.logs||result?.error||'Nenhum log disponível.');const readable=raw.split(/\r?\n/).filter(Boolean).map(line=>{try{const event=JSON.parse(line);const time=event.atUtc?new Date(event.atUtc).toLocaleTimeString():'—';return `${time} [${String(event.level||'info').toUpperCase()}]${event.moduleId?' ['+(names[event.moduleId]||event.moduleId)+']':''} ${event.message||''}`;}catch{return line;}}).join('\n');$('master-log-content').textContent=readable;if(typeof dialog.showModal==='function'&&!dialog.open)dialog.showModal();else dialog.setAttribute('open','');};
@@ -163,7 +181,7 @@
   $('master-browse').onclick=()=>send('browse');$('master-check').onclick=()=>send('status');
   $('master-apply').onclick=()=>{for(const [id,v]of state.views){const invalid=[...v.fields.values()].find(i=>!i.checkValidity());if(v.toggle.checked&&invalid){const fieldName=invalid.labels?.[0]?.textContent||invalid.dataset.setting||'campo';const snapshot=currentById();state.outcomes.set(id,{status:'error',message:'Campo inválido: '+fieldName,snapshot:snapshot.get(id)??null});refreshStatuses();message('Falha no módulo "'+(names[id]||id)+'", campo "'+fieldName+'". Corrija o valor indicado.');return;}}send('apply');};
   $('master-restore').onclick=()=>send('restore');$('master-launch').onclick=()=>ahkCall('StartGame');
-  $('master-load-applied').onclick=()=>{if(state.applied){restoreSelection(state.applied.patches);captureBaseline((state.applied.patches||[]).map(p=>p.id));message('Seleção aplicada carregada. Nenhum arquivo foi alterado.');}else message('Confira uma instalação com aplicação registrada primeiro.');};
+  $('master-load-applied').onclick=()=>{if(state.applied){restoreSelection(state.applied.patches);const snapshot=currentById();state.outcomes.clear();restoreRecordedWarnings(state.applied,snapshot);captureBaseline(confirmedAppliedIds(state.applied),snapshot);message('Seleção aplicada carregada. Nenhum arquivo foi alterado.');}else message('Confira uma instalação com aplicação registrada primeiro.');};
   $('master-load-migrated').onclick=()=>send('migration-profile');
   $('master-load-preset').onclick=()=>{render();for(const [id,v]of state.views)v.toggle.checked=profiles[$('master-preset').value].includes(id);
     if($('master-preset').value!=='none')for(const [id,keys]of Object.entries({environment:['area','effect_spawner'],'post-process':['bloom']})){for(const key of keys){const input=state.views.get(id)?.switches.get(key);if(input)input.checked=false;}}

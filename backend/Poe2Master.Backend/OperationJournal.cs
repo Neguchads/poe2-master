@@ -110,12 +110,10 @@ public sealed class OperationJournal
         }
     }
 
-    public OperationOutcome Fail(Exception error, IEnumerable<Selection>? requested)
+    public OperationOutcome Fail(Exception error)
     {
         lock (_gate)
         {
-            foreach (var patch in requested ?? [])
-                _modules.TryAdd(patch.Id, new(patch.Id, "aborted", "Não confirmado por causa da falha da operação."));
             var failed = error.Data["moduleId"] as string;
             if (!string.IsNullOrWhiteSpace(failed))
             {

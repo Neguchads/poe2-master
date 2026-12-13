@@ -24,7 +24,7 @@ catch (Exception e)
     exit = 1;
     if (journal is not null)
     {
-        var outcome = journal.Fail(e, request?.Patches);
+        var outcome = journal.Fail(e);
         result = new { ok = false, error = e.Message, status = outcome.Status, modules = outcome.Modules,
             failedModule = outcome.FailedModule, logPath = outcome.LogPath };
     }

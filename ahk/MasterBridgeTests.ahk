@@ -29,6 +29,15 @@ try
         throw Error("Backend catalog timed out")
     if !InStr(g_bridgeResult, '"ok": true') || !InStr(g_bridgeResult, '"camera"')
         throw Error("Backend catalog result was not returned: " g_bridgeResult)
+    logDiscoveryRoot := A_Temp "\poe2-master-log-discovery-" A_TickCount
+    oldJob := logDiscoveryRoot "\older-job", newJob := logDiscoveryRoot "\newer-job"
+    DirCreate(oldJob), DirCreate(newJob)
+    oldLog := oldJob "\operation.jsonl", newLog := newJob "\operation.jsonl"
+    FileAppend("old`n", oldLog, "UTF-8-RAW"), FileAppend("new`n", newLog, "UTF-8-RAW")
+    FileSetTime("20260101000000", oldLog, "M"), FileSetTime("20260201000000", newLog, "M")
+    if (MasterFindLastLog(logDiscoveryRoot) != newLog)
+        throw Error("Restart log discovery must enumerate job folders and choose the newest journal")
+    DirDelete(logDiscoveryRoot, 1)
     testLogDir := EnvGet("LOCALAPPDATA") "\poe2-master\jobs\bridge-test-" A_TickCount
     DirCreate(testLogDir)
     g_masterLastLog := testLogDir "\operation.jsonl"

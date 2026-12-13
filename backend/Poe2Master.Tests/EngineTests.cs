@@ -202,7 +202,7 @@ public class EngineTests
         const string privatePath = "C:\\Users\\Example\\PoE2\\Bundles2\\_.index.bin";
         journal.Start(new Request("apply", privatePath, requested));
         var error = new InvalidDataException(privatePath + " was unreadable") { Data = { ["moduleId"] = "camera" } };
-        var outcome = journal.Fail(error, requested);
+        var outcome = journal.Fail(error);
 
         Assert.Equal("camera", outcome.FailedModule);
         Assert.Equal("error", outcome.Modules.Single(m => m.Id == "camera").Status);
@@ -212,6 +212,22 @@ public class EngineTests
         var events = File.ReadLines(outcome.LogPath).Select(line => JsonNode.Parse(line)!["message"]!.GetValue<string>()).ToArray();
         Assert.Contains(events, message => message.Contains("[instalação do jogo]", StringComparison.Ordinal));
         Assert.DoesNotContain(events, message => message.Contains(privatePath, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void RestoreFailureUsesPreviouslyAppliedModulesNotCurrentFormSelection()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "poe2-journal-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        var journal = new OperationJournal(directory);
+        const string privatePath = "C:\\Users\\Example\\PoE2\\Bundles2\\_.index.bin";
+        journal.Start(new Request("restore", privatePath, [new("minimap")]));
+        journal.IncludePreviouslyApplied([new("camera")]);
+        var outcome = journal.Fail(new InvalidOperationException("game is running"));
+
+        Assert.Equal("operation", outcome.FailedModule);
+        Assert.Equal("aborted", Assert.Single(outcome.Modules, module => module.Id == "camera").Status);
+        Assert.DoesNotContain(outcome.Modules, module => module.Id == "minimap");
     }
 
     [Fact]

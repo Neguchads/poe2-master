@@ -24,16 +24,20 @@ MasterInit()
 }
 
 ; Recover the newest journal from this app's own jobs folder on the next launch.
-MasterFindLastLog()
+MasterFindLastLog(basePath := "")
 {
-    base := EnvGet("LOCALAPPDATA") "\poe2-master\jobs\"
+    base := basePath != "" ? RTrim(basePath, "\/") "\" : EnvGet("LOCALAPPDATA") "\poe2-master\jobs\"
     if !DirExist(base)
         return ""
     latest := "", latestTime := ""
-    Loop Files, base "*\operation.jsonl", "F"
+    Loop Files, base "*", "D"
     {
-        if (A_LoopFileTimeModified > latestTime)
-            latest := A_LoopFileFullPath, latestTime := A_LoopFileTimeModified
+        candidate := A_LoopFileFullPath "\operation.jsonl"
+        if !FileExist(candidate)
+            continue
+        modified := FileGetTime(candidate, "M")
+        if (latestTime = "" || modified > latestTime)
+            latest := candidate, latestTime := modified
     }
     return latest
 }
