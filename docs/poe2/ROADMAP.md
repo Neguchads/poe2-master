@@ -1,0 +1,27 @@
+# Unified launcher roadmap
+
+Goal: one Redux-inspired application for tiny-compatible patch options, PoeRedux's engine and PoEformance's live features. Every feature starts disabled; no automatic game-file writes or input automation.
+
+- [x] Isolated branch `feature/unified-launcher` from `86d14aa`.
+- [x] Preserve local PoE2 1.0 compatibility fixes and binding regression tests.
+- [x] Vendor MIT PoeRedux.Core at `9048ffa01f01110f53db97e51bbe73fc05807b00` with attribution.
+- [x] Single JSON backend, installation-specific backups, exclusive writer lock, running-game guard, interrupted-operation marker.
+- [x] Tiny-inspired presets, audio and compact-English adapters; Redux camera 1.2–10x, corpse/loading removal and native icons.
+- [x] Redux-inspired compact main screen, options/details, original restore, same-window PoEformance access.
+- [x] Default all options OFF; monitoring separately opt-in, automated flask presets OFF.
+- [x] Block automation on stale/disconnected/paused snapshots and unreadable flask data.
+- [x] 44 engine tests + 10 integration/recovery tests + 8 automation/API safety cases + 3 binding cases + async bridge contract + 9 DOM cases.
+- [x] Live WebView2 UI: catalog/status, all OFF, color editor and same-window PoEformance panels. No game attach or writes during validation.
+- [x] Per-module patch progress, success/failure descriptions and a safe Logs viewer below the launcher footer.
+- [x] Blue untouched, red pending, green confirmed-applied and yellow failed/unconfirmed card states.
+- [x] Match the in-game panel to the launcher's graphite/blue theme; allow imported decimal settings without step-mismatch validation.
+- [x] Package/build/install/removal instructions and reproducible verification script. Local test package installed separately with desktop shortcut.
+- [x] First review findings addressed: safe interrupted recovery, immediately loadable applied state, truthful monitor activation, startup bridge initialization.
+- [x] Draft PR #1 and required code review; three findings corrected and re-reviewed at 9caa434 with no new blockers. Keep draft for real-game acceptance below.
+- [x] Clean tiny restore, backed-up configuration migration, new engine real Apply/Restore: 14 originals compared byte-for-byte with zero mismatches. Minimum profile reapplied for the visual test.
+- [x] Explicit migrated-profile startup restores saved preferences/applied selections without starting monitor. Full eight-option tiny selection and all 69 colors preserved.
+- [ ] In-game visual check and monitor activation after user signs into Steam.
+- [ ] User confirms stable play without PoEformance after `0xc0000005` crash; cause is unproven.
+- [ ] Controlled monitor/flask tests after baseline stability. No automatic re-enabling.
+
+Limits: client entity range is not enlarged by increasing map reveal or camera zoom. Presets adapt behavior across engines and are not byte-identical to tiny. Risky scene settings remain experimental after the white-scene regression. Profit history still requires the existing session-save flow; crash-proof map autosave is future work.

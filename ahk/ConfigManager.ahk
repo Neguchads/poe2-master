@@ -264,6 +264,7 @@ SavePanelOffsetsToConfig()
     ; migration transparently if the txt file is still around.
     patchVer := GetLastKnownPoeVersion()
     IniWrite(patchVer, f, "PanelOffsets", "patchVersion")
+    IniWrite("poe-1-ui", f, "PanelOffsets", "schema")
 
     ; Clear old entries first — delete and recreate section
     ; Write count so we know how many to load
@@ -287,6 +288,10 @@ LoadPanelOffsetsFromConfig()
 {
     f := _ConfigPath()
     if !FileExist(f)
+        return false
+
+    ; A reader update can invalidate offsets even when the installed game version is unchanged.
+    if (IniRead(f, "PanelOffsets", "schema", "") != "poe-1-ui")
         return false
 
     ; Check patch version — same single source of truth as the save path.

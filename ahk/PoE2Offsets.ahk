@@ -1,24 +1,26 @@
 class PoE2Offsets
 {
     static GameState := Map(
-        "States", 0x48,
+        "States", 0x50,
         "StateEntrySize", 0x10,
         "InGameStateIndex", 4,
-        "CurrentStateVecLast", 0x10
+        "CurrentStateVecLast", 0x18
     )
 
     static InGameState := Map(
         "AreaInstanceData", 0x290,
-        "UiRootStructPtr", 0x2F0,    ; KB/M UI manager = UserInterface_MouseAndKeyboard
-        "GamepadUiRootStructPtr", 0x318, ; controller UI manager
-        "WorldData", 0x368
+        "UiRootStructPtr", 0x308,    ; PoE 1.0 active keyboard/controller UI manager
+        "GamepadUiRootStructPtr", 0x308,
+        "InputStatePtr", 0x300,
+        "InputMode", 0x290,
+        "WorldData", 0x328
     )
 
     ; Fields within the AreaLoadingState game-state struct (StateNames[1]).
     static AreaLoadingState := Map(
         "IsLoading", 0x770,                  ; int — non-zero while an area is loading
-        "TotalLoadingScreenTimeMs", 0xEC0,   ; uint — cumulative loading-screen time, increases on area change
-        "CurrentAreaDetailsPtr", 0xF40       ; IntPtr — details of the area being loaded
+        "TotalLoadingScreenTimeMs", 0xF30,   ; PoE 1.0 cumulative loading time
+        "CurrentAreaDetailsPtr", 0xFB0
     )
 
     static UiRootStruct := Map(
@@ -29,22 +31,22 @@ class PoE2Offsets
 
     static WorldData := Map(
         "WorldAreaDetailsPtr", 0x98,
-        "WorldAreaDetailsRowPtr", 0xA0,
-        "CameraStructure", 0xA0,
-        "W2SMatrix", 0x1A8   ; CameraStructure(0xA0) + Matrix4x4 offset(0x108) — PoE2 v0.5
+        "WorldAreaDetailsRowPtr", 0xA8,
+        "CameraStructure", 0x98,
+        "W2SMatrix", 0x190   ; PoE 1.0 camera (0x98) + matrix (0xF8)
     )
 
     static AreaInstance := Map(
-        "CurrentAreaLevel", 0xC4,
-        "CurrentAreaHash", 0x11C,
-        "Environments", 0x4C0,
-        "PlayerInfo", 0x580,
+        "CurrentAreaLevel", 0xCC,
+        "CurrentAreaHash", 0x12C,
+        "Environments", 0x508,
+        "PlayerInfo", 0x5C8,
         ; EntityListStruct lives at AreaInstance+0x6C0; AwakeEntities is its first
         ; StdMap field (+0x00) and SleepingEntities the second (+0x10).
-        "Entities", 0x6C0,
-        "AwakeEntities", 0x6C0,
-        "SleepingEntities", 0x6D0,
-        "TerrainMetadata", 0x8A0   ; Gordin/GameHelper2 reference: TerrainStruct at AreaInstance+0x8A0
+        "Entities", 0x750,
+        "AwakeEntities", 0x750,
+        "SleepingEntities", 0x760,
+        "TerrainMetadata", 0x940   ; Gordin/GameHelper2 PoE 1.0 reference
     )
 
     ; Offsets within TerrainStruct (base = AreaInstance + 0x8A0).
@@ -152,12 +154,12 @@ class PoE2Offsets
         ; alive detection. IsTargetable & IsHighlightable track it together for every
         ; entity we can verify, so both map to 0x69.
         "IsTargetable", 0x69,
-        "IsHighlightable", 0x69,
+        "IsHighlightable", 0x6A,
         "IsTargetedByPlayer", 0x6B,  ; v4.5.1.1.4: hover-diff confirmed — only the attacked monster's 0x6B flipped 0->1
-        "MeetsQuestState", 0x56,
-        "NeedsTrue", 0x58,
-        "HiddenFromPlayer", 0x59,
-        "NeedsFalse", 0x5A
+        "MeetsQuestState", 0x6E,
+        "NeedsTrue", 0x72,
+        "HiddenFromPlayer", 0x73,
+        "NeedsFalse", 0x74
     )
 
     static Render := Map(
@@ -228,13 +230,13 @@ class PoE2Offsets
     )
 
     static Actor := Map(
-        "AnimationId", 0x8A0,
-        "ActiveSkills", 0xB08,        ; ActiveSkillsPtr StdVector start
-        "ActiveSkillsLast", 0xB10,
-        "Cooldowns", 0xB20,           ; CooldownsPtr StdVector start
-        "CooldownsLast", 0xB28,
-        "DeployedEntities", 0xC18,    ; DeployedEntityArray StdVector start (Gordin/GameHelper2 Actor.cs)
-        "DeployedEntitiesLast", 0xC20
+        "AnimationId", 0x8D0,
+        "ActiveSkills", 0xB28,        ; PoE 1.0 ActiveSkillsPtr
+        "ActiveSkillsLast", 0xB30,
+        "Cooldowns", 0xB40,
+        "CooldownsLast", 0xB48,
+        "DeployedEntities", 0xC48,
+        "DeployedEntitiesLast", 0xC50
     )
 
     static ActiveSkillStructure := Map(
@@ -248,7 +250,7 @@ class PoE2Offsets
         "UnknownIdAndEquipmentInfo", 0x40,
         "GrantedEffectsPerLevelDatRow", 0x48,
         "GrantedEffectStatSetsPerLevelDatRow", 0x50,
-        "TotalUses", 0xD8,            ; cumulative cast counter; a game patch moved it from 0xE4 (verified via skill probe diff)
+        "TotalUses", 0xE4,            ; PoE 1.0 cumulative cast counter
         "TotalCooldownTimeInMs", 0xE8 ; Gordin/GameHelper2 Actor.cs (was 0xA8)
     )
 
@@ -381,8 +383,8 @@ class PoE2Offsets
 
     static Player := Map(
         "Name", 0x1B0,
-        "Xp", 0x1D8,
-        "Level", 0x204
+        "Xp", 0x1E0,
+        "Level", 0x20C
     )
 
     static TriggerableBlockage := Map(
@@ -468,10 +470,10 @@ class PoE2Offsets
     ; All offsets are relative to the KB/M UiRootStructPtr (= ReadPtr(InGameState + 0x2F0)).
     ; Controller-mode UI uses a different manager layout and may not use these KB/M offsets.
     static ImportantUiElements := Map(
-        "ChatParentPtr", 0x640,
-        "PassiveSkillTreePanel", 0x730,
-        "MapParentPtr", 0x7C8,
-        "ControllerModeMapParentPtr", 0xAA8
+        "ChatParentPtr", 0x668,
+        "PassiveSkillTreePanel", 0x770,
+        "MapParentPtr", 0x808,
+        "ControllerModeMapParentPtr", 0xB88
     )
 
     ; Children of MapParentPtr / ControllerModeMapParentPtr
@@ -493,17 +495,17 @@ class PoE2Offsets
         "ChildrenFirst", 0x010,  ; StdVector First ptr → pointer array of child UiElements
         "ChildrenLast", 0x018,  ; StdVector end ptr → one past the last child; childCount = (Last-First)/A_PtrSize
         "ParentPtr", 0x0B8,  ; ptr to parent UiElement (for absolute pos traversal)
-        "PositionModifier", 0x0F0,  ; StdTuple2D<float> — added to parent pos when child's ShouldModifyPos (bit10) is set
-        "RelativePosition", 0x118,  ; StdTuple2D<float> — position relative to parent (UI coords, base 2560×1600)
-        "LocalScaleMultiplier", 0x130,  ; float — scale factor applied to children
-        "StringIdPtr", 0x098,  ; StdWString — UI element identifier in PoE2 0.5.x (e.g. "life_orb", "HUDLeft", "InventoryPanel"). Verified via UI-browser string scan. 0x0F8 is the text/font-style field; 0x140 is the stale 0.4.x layout.
+        "PositionModifier", 0x108,
+        "RelativePosition", 0x100,
+        "LocalScaleMultiplier", 0x118,
+        "StringIdPtr", 0x128,  ; PoE 1.0 UiElement identifier
         "FontNamePtr", 0x0C8,  ; StdWString — font family used for text rendering (e.g. "Fontin", "Fontin Smallcaps")
         "TextStylePtr", 0x0F8,  ; StdWString — text/font style descriptor (e.g. "Normal", "Large", "PathOfExile.Panel.Title")
         "TextPtr", 0x390,  ; StdWString — the element's DISPLAYED text (loot tags, skill rows, runeforge rows). Validated live 2026-06-14; every text element holds its UTF-16 string here. FontName sits at +0xC8.
-        "Flags", 0x180,  ; uint — bit 10 = SHOULD_MODIFY_POS, bit 11 = IS_VISIBLE
-        "ScaleIndex", 0x18A,  ; byte — 1/2/3 for GameWindowScale lookup
-        "BackgroundColor", 0x25C,  ; float4 RGBA — .W (alpha, +12) is used for chat-active check
-        "UnscaledSize", 0x288   ; StdTuple2D<float> — element size in UI coords
+        "Flags", 0x168,  ; uint; chat focus is bit 18 on the chat parent
+        "ScaleIndex", 0x172,
+        "BackgroundColor", 0x28C,  ; packed RGBA uint
+        "UnscaledSize", 0x270
     )
 
     ; Skill-bar slot element. The per-slot icon container under skills_bar holds a
@@ -540,8 +542,8 @@ class PoE2Offsets
     ; Runtime-populated: panelName → byte offset from GameUiPtr.
     ; Filled by DiscoverPanelOffsets(), persisted to INI under [PanelOffsets].
     static DiscoveredPanelOffsets := Map(
-        "LeftPanel", 0x748,
-        "RightPanel", 0x9F8
+        "LeftPanel", 0x710,
+        "RightPanel", 0x718
     )
 
     ; Extra offsets for Map-type UiElements (MapUiElementOffset.cs)
@@ -550,9 +552,9 @@ class PoE2Offsets
         ; PoE2 v4.5.x: all three shifted -0x38 (UiElementBase shrank); confirmed
         ; in-game (old Zoom@0x3E0 read 0.000). Matches Gordin/GameHelper2
         ; MapUiElement.cs (Shift 0x368, DefaultShift 0x370, Zoom 0x3A8).
-        "Shift", 0x368,  ; StdTuple2D<float> — user/game shift of map center (was 0x3A0)
-        "DefaultShift", 0x370,  ; StdTuple2D<float> — default offset PoE2 (0, -20) (was 0x3A8)
-        "Zoom", 0x3A8   ; float — current zoom level (default ~0.5) (was 0x3E0)
+        "Shift", 0x350,
+        "DefaultShift", 0x358,
+        "Zoom", 0x394
     )
 
     ; Hover tracker — resolves the WORLD OBJECT / interactable currently under the

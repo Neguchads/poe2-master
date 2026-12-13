@@ -48,6 +48,8 @@ UpdateRadarFast()
 
         if radarSnap
         {
+            global g_radarLastSnapTick
+            g_radarLastSnapTick := A_TickCount
             _lastValidSnap := radarSnap
             _overlayHideTick := 0
         }
@@ -617,8 +619,24 @@ LoadFlaskHotkeysFromConfig(configPath)
 
     found := 0
     lines := StrSplit(raw, "`n", "`r")
+    ; Like skill bindings, flask bindings belong to the active keyboard mode.
+    ; Never let the later WASD section overwrite mouse-mode Q/E with its 1/2 bindings.
+    inputMode := ""
+    for line in lines
+        if RegExMatch(Trim(line), "i)^user_input_mode\s*=\s*(\S+)", &modeMatch)
+            inputMode := StrLower(modeMatch[1])
+    targetSection := (inputMode = "wasd") ? "wasd_action_keys" : "action_keys"
+    hasActionSections := RegExMatch(raw, "im)^\[(?:WASD_)?ACTION_KEYS\]\s*$")
+    currentSection := ""
     for line in lines
     {
+        if RegExMatch(Trim(line), "^\[(.+)\]$", &sectionMatch)
+        {
+            currentSection := StrLower(sectionMatch[1])
+            continue
+        }
+        if (hasActionSections && currentSection != targetSection)
+            continue
         slot := 0
         keyValue := ""
         if TryParseFlaskBindingLine(line, &slot, &keyValue)

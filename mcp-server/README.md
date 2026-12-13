@@ -20,8 +20,10 @@ only, event-driven so the radar hot path is never blocked).
 ## 1. Enable the API in PoEformance
 
 In the app: **Config → General → Integrations → "Local API (MCP backend)"** → on.
-The server binds `127.0.0.1:7777`. **Restart the app** after enabling (the
-listener starts at launch). The port can be changed in
+The server binds `127.0.0.1:7777`. The toggle starts/stops the listener immediately.
+The unified `Launcher.cmd` entry point starts all features, including this API,
+disabled on each launch; **Ativar monitor** separately enables live game reads.
+The port can be changed in
 `poeformance_config.ini` under `[LocalApi] port=...`.
 
 ## 2. Install the MCP server
