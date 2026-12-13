@@ -6,7 +6,7 @@ PR #1 now targets the newly created `development` branch, initially at the same 
 
 Validation: `scripts/verify-launcher.ps1` passed (44 engine, 16 backend, 3 binding, 8 automation safety, 18 UI tests, AHK bridge, whitespace). `scripts/build-launcher.ps1 -Package` produced app 0.45.13.9; sync to the local test app preserved all 20 config/profile files by SHA-256. Edge headless preview loaded the current packaged `ui/index.html`, production JS/CSS and backend catalog using a read-only mock bridge; the screenshot is `logs/verification/2026-12-13-patch-feedback/artifacts/launcher-0.45.13.9-edge-preview.png`. Independent reviewer confirmed all six findings closed and reported no further blockers. The game was not opened or modified. The Computer Use node kernel failed initialization twice with `os error 3`; the Edge preview is verified, but the hosted WebView2 window was not captured.
 
-Pending: stage-only Gitleaks scan of this delta, commit/push, wait for CI on the new head, then squash-merge to `development` using the checked head SHA. Live in-game behavior remains unverified.
+Stage-only Gitleaks found no leaks; the correction set is committed locally as `ed4163f` (including version `0.45.13.9`). PR #1 targets `development`; push it, wait for CI on the updated head, then squash-merge using the checked head SHA. Independent review found no remaining blockers. Live in-game behavior remains unverified.
 
 ## Patch operation feedback and panel theme — app 0.45.13.8
 
