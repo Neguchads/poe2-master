@@ -1,0 +1,78 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync,writeFileSync,mkdtempSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join,resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {spawnSync} from 'node:child_process';
+import {JSDOM} from 'jsdom';
+
+const root=resolve(fileURLToPath(new URL('../../',import.meta.url)));
+const job=mkdtempSync(join(tmpdir(),'poe2-ui-catalog-'));
+writeFileSync(join(job,'request.json'),'{"command":"catalog"}');
+const executable=process.env.POE2_BACKEND||join(root,'backend/publish/Poe2Master.Backend.exe');
+const result=spawnSync(executable,[join(job,'request.json'),join(job,'result.json')],{encoding:'utf8'});
+assert.equal(result.status,0,result.stderr||result.error?.message);
+const catalog=JSON.parse(readFileSync(join(job,'result.json'),'utf8'));
+
+// Uses the real backend catalog, but captures all mutation requests. These UI
+// tests never open or change game bundles and do not attach to the game.
+function setup(){
+  const dom=new JSDOM('<body><div id="topbar"><div id="cat-bar-left"></div></div><div id="content"></div></body>',{runScripts:'outside-only',url:'https://ahk.localhost/ui/index.html'});
+  const w=dom.window,requests=[];
+  Object.assign(w,{tabCategory:{},lastTabPerCategory:{},switchCategory:()=>{},headerDragStart:()=>{},headerDblClick:()=>{},ahkCall:(method,payload)=>requests.push({method,...(payload?JSON.parse(payload):{})})});
+  w.eval(readFileSync(join(root,'ui/master-launcher.js'),'utf8'));
+  assert.equal(requests[0].command,'catalog');
+  w.masterReceive(catalog);
+  w.masterReceive({ok:true,indexPath:'C:\\PoE2\\Bundles2\\_.index.bin',gameRunning:false,backupExists:false});
+  return {w,d:w.document,requests};
+}
+
+test('all options start disabled and navigation never applies patches',()=>{
+  const {d,requests}=setup();
+  assert.equal(d.querySelectorAll('.master-card input:checked').length,0);
+  assert.equal(d.querySelectorAll('.master-card').length,catalog.patches.length);
+  assert.equal(d.getElementById('master-apply').textContent,'Aplicar 0 patches');
+  d.getElementById('master-advanced').click();
+  d.getElementById('master-return').click();
+  assert.equal(requests.filter(r=>r.command==='apply'||r.method==='MasterEnableMonitor').length,0);
+});
+
+test('camera selection produces typed settings only on Apply',()=>{
+  const {d,requests}=setup();
+  const toggle=d.querySelector('[data-patch="camera"] input');toggle.click();
+  const zoom=d.querySelector('#master-details input[type="number"]');zoom.value='10';
+  assert.equal(requests.filter(r=>r.command==='apply').length,0);
+  d.getElementById('master-apply').click();
+  const apply=requests.find(r=>r.command==='apply');
+  assert.deepEqual(apply.patches,[{id:'camera',settings:{zoom:10}}]);
+  assert.equal(typeof apply.patches[0].settings.zoom,'number');
+});
+
+test('invalid zoom blocks Apply before bridge request',()=>{
+  const {d,requests}=setup();d.querySelector('[data-patch="camera"] input').click();
+  d.querySelector('#master-details input[type="number"]').value='11';d.getElementById('master-apply').click();
+  assert.equal(requests.filter(r=>r.command==='apply').length,0);
+  assert.match(d.getElementById('master-status').textContent,/Confira/);
+});
+
+test('stored applied settings require explicit load and retain disabled startup',()=>{
+  const {w,d}=setup();w.masterReceive({ok:true,indexPath:'index',backupExists:true,applied:{completedUtc:'today',patches:[{id:'camera',settings:{zoom:7}}]}});
+  assert.equal(d.querySelectorAll('.master-card input:checked').length,0);
+  d.getElementById('master-load-applied').click();
+  assert.equal(d.querySelectorAll('.master-card input:checked').length,1);
+  assert.equal(d.querySelector('#master-details input[type="number"]').value,'7');
+});
+
+test('presets change selection without writing and can reset everything',()=>{
+  const {d,requests}=setup();d.getElementById('master-preset').value='performance';d.getElementById('master-load-preset').click();
+  assert.ok(d.querySelectorAll('.master-card input:checked').length>4);
+  assert.equal(requests.filter(r=>r.command==='apply').length,0);
+  d.getElementById('master-preset').value='none';d.getElementById('master-load-preset').click();
+  assert.equal(d.querySelectorAll('.master-card input:checked').length,0);
+});
+
+test('monitor starts only through its explicit button',()=>{
+  const {d,requests}=setup();assert.equal(requests.filter(r=>r.method==='MasterEnableMonitor').length,0);
+  d.getElementById('master-monitor').click();assert.equal(requests.filter(r=>r.method==='MasterEnableMonitor').length,1);
+});

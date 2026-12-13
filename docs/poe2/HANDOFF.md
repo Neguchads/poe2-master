@@ -1,0 +1,17 @@
+# Handoff — 2026-12-13
+
+Current objective: ship a single Redux-style launcher containing tiny/PoeRedux patch options and PoEformance live functionality. User requested all options present but OFF by default. User explicitly overrode quota-based stopping.
+
+Branch: `feature/unified-launcher`, base `86d14aa96628cc45e83c8d96a256af8075b41099`. Worktree under `.codex/worktrees/poe2-unificado/poe2-master`, attached to chat. Existing installed app and game patches are separate from these changes.
+
+Implemented: vendored MIT core + tests; .NET10 JSON backend; per-install backup identity and exclusive lock; running-game/external-backup guards; pending marker; compact Redux-style main screen; same-window PoEformance access; all features OFF at unified startup; monitoring explicit. Tiny audio/compact adapters use the same writer. Native Oodle DLL is supplied locally, not committed. SDK installed at `D:/IA/Tools/dotnet-10`.
+
+Observed checks: backend builds without warnings. 44 upstream tests and 7 integration tests pass. 8 AHK automation/API safety tests, 3 input binding cases, async JSON bridge and 6 DOM cases pass. Mixed tiny sound + Redux corpse apply/restore returns original synthetic bundle bytes. Fixed BOM handling discovered by this fixture; test DLL path/lock generation and two whitespace-only edits are the other vendor changes. Stage-only secret scan found no leaks.
+
+Crash incident: user's game crashed at 2026-12-12 22:20:35 with exception `0xc0000005` in PathOfExileSteam.exe. Causation is unknown. Installed PoEformance was stopped, Flasks group and both hotkeys disabled, future cooldown configured 2000ms, updates paused. Original settings preserved in game's `docs/poe2/backups/crash-2026-12-12`. User is testing without PoEformance; answer pending. Do not restart installed automation. New source fails closed on unreadable flask readiness and stale/disconnected/paused state. These are verified defects, not proven crash causes.
+
+Existing tiny backup remains; never apply new engine over tiny-patched originals. Restore tiny first, verify vanilla visuals, then archive its backup. No real-game bundle writes by the new engine yet. Game's previous white rendering resolved by limiting tiny to map/interface; do not re-enable scene presets by default.
+
+Runtime: local test package installed separately at `%LOCALAPPDATA%/Programs/PoE2Master/0.45.13.5-test` with desktop shortcut `PoE2 Master - teste`. Actual WebView2 showed 21 patch cards, every master switch OFF, native color detail editor, migration block for existing tiny backup and PoEformance navigation in the same window. No monitor connection, game input or bundle writes performed. Small post-package bridge/API fixes must be recopied before final delivery.
+
+Next: finalize review/PR and refresh local package with reviewed source, preserving settings. Keep real-game apply/restore and post-crash stability unverified. First command: `git status --short`; verification logs under `logs/verification/2026-12-13-unified-launcher`.

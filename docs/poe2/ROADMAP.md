@@ -1,0 +1,21 @@
+# Unified launcher roadmap
+
+Goal: one Redux-inspired application for tiny-compatible patch options, PoeRedux's engine and PoEformance's live features. Every feature starts disabled; no automatic game-file writes or input automation.
+
+- [x] Isolated branch `feature/unified-launcher` from `86d14aa`.
+- [x] Preserve local PoE2 1.0 compatibility fixes and binding regression tests.
+- [x] Vendor MIT PoeRedux.Core at `9048ffa01f01110f53db97e51bbe73fc05807b00` with attribution.
+- [x] Single JSON backend, installation-specific backups, exclusive writer lock, running-game guard, interrupted-operation marker.
+- [x] Tiny-inspired presets, audio and compact-English adapters; Redux camera 1.2–10x, corpse/loading removal and native icons.
+- [x] Redux-inspired compact main screen, options/details, original restore, same-window PoEformance access.
+- [x] Default all options OFF; monitoring separately opt-in, automated flask presets OFF.
+- [x] Block automation on stale/disconnected/paused snapshots and unreadable flask data.
+- [x] 44 engine tests + 7 integration tests + 8 automation/API safety cases + 3 binding cases + async bridge contract + 6 DOM cases.
+- [x] Live WebView2 UI: catalog/status, all OFF, color editor and same-window PoEformance panels. No game attach or writes during validation.
+- [x] Package/build/install/removal instructions and reproducible verification script. Local test package installed separately with desktop shortcut.
+- [ ] Review and PR; merge only after required review and public checks.
+- [ ] Real game apply/restore after clean migration from tiny (existing backup currently blocks writes intentionally).
+- [ ] User confirms stable play without PoEformance after `0xc0000005` crash; cause is unproven.
+- [ ] Controlled monitor/flask tests after baseline stability. No automatic re-enabling.
+
+Limits: client entity range is not enlarged by increasing map reveal or camera zoom. Presets adapt behavior across engines and are not byte-identical to tiny. Risky scene settings remain experimental after the white-scene regression. Profit history still requires the existing session-save flow; crash-proof map autosave is future work.

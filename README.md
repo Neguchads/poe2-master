@@ -4,13 +4,23 @@
 
 **A modern AutoHotkey v2 toolset for *Path of Exile 2* — overlays, automation, reverse-engineering workbench, and GGPK-level map reveal in one place.**
 
-![Version](https://img.shields.io/badge/version-v0.45.13.3-blue)
+![Version](https://img.shields.io/badge/version-v0.45.13.5-blue)
 ![Build](https://img.shields.io/badge/build-stable-green)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 ![Language](https://img.shields.io/badge/language-AutoHotkey%20v2-orange)
 ![UI](https://img.shields.io/badge/UI-WebView2-7eb0e0)
 
 </div>
+
+---
+
+## Unified launcher (development branch)
+
+`Launcher.cmd` opens a compact Redux-inspired workspace containing tiny-compatible options, PoeRedux patches and the existing PoEformance panels in one window. Every patch and live feature starts OFF; game attachment is explicit through **Conectar monitor**. Applying/restoring requires a closed game and a clean migration from other patch writers.
+
+The backend is a separate .NET 10 executable with one per-install backup store. It provides camera zoom 1.2–10x, corpse/loading removal, native monster icons, map/interface/scene controls and adapted tiny audio/compact-text options. The AHK host remains MIT; the backend links AGPL dependencies. See [third-party notices](THIRD-PARTY-NOTICES.md), [build/install/removal](docs/poe2/INSTALAR-REMOVER.md), [configuration](docs/poe2/CONFIGURACAO.md) and [acceptance status](docs/poe2/ROADMAP.md).
+
+This branch is under runtime verification. Synthetic apply/restore tests do not establish real-game compatibility or reliable automation after a game update. No public binary bundle with proprietary Oodle is provided.
 
 ---
 

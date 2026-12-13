@@ -1,0 +1,4 @@
+# These two upstream AHK modules intentionally retain CRLF. Validate spaces
+# without treating their required CR as trailing whitespace.
+ahk/BridgeDispatch.ahk whitespace=cr-at-eol
+ahk/WebViewBridge.ahk whitespace=cr-at-eol

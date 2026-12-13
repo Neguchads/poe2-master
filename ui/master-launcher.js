@@ -1,0 +1,123 @@
+/* One shell for Redux/tiny patches and PoEformance. New selections are OFF.
+ * Game writes and live monitoring require separate, explicit actions. */
+(() => {
+  'use strict';
+  const $=id=>document.getElementById(id);
+  const state={catalog:[],views:new Map(),busy:false,selected:null,loaded:false,applied:null,monitor:false};
+  const names={camera:'Câmera',minimap:'Minimapa','color-mods':'Cores dos modificadores','monster-icons':'Ícones dos monstros','monster-hp':'Barras de vida','atlas-fog':'Névoa do Atlas',environment:'Ambiente',light:'Iluminação',shadow:'Sombras','post-process':'Filtros de tela',delirium:'Delirium',corpse:'Cadáveres',particles:'Partículas',effects:'Efeitos',mtx:'Cosméticos MTX','loading-screen':'Tela de carregamento','black-screen':'Cenário oculto','skill-sounds':'Sons de habilidades','monster-sounds':'Sons dos monstros','disable-sounds':'Sons de efeitos','compact-mod-lines':'Descrições compactas'};
+  const groups=[{title:'MAPA E INTERFACE',ids:['camera','minimap','color-mods','monster-icons','monster-hp','atlas-fog','compact-mod-lines']},{title:'CENÁRIO',ids:['environment','light','shadow','post-process','delirium','corpse','loading-screen']},{title:'EFEITOS E ÁUDIO',ids:['particles','effects','mtx','black-screen','skill-sounds','monster-sounds','disable-sounds']}];
+  const profiles={none:[],minimal:['minimap','atlas-fog','color-mods','monster-hp'],clarity:['minimap','atlas-fog','monster-hp','environment','post-process'],balanced:['minimap','atlas-fog','monster-hp','environment','post-process','delirium','effects','mtx'],performance:['minimap','atlas-fog','monster-hp','environment','post-process','delirium','effects','mtx','particles','shadow','light']};
+  const nav=document.createElement('div');nav.className='cat';nav.dataset.cat='launcher';nav.innerHTML='<span class="nav-label">Launcher</span>';nav.onclick=home;
+  $('cat-bar-left').prepend(nav);tabCategory.launcher='launcher';lastTabPerCategory.launcher='launcher';
+  const back=document.createElement('button');back.id='master-return';back.textContent='← PoE2 Master · patches e launcher';back.onclick=home;document.body.insertBefore(back,$('topbar'));
+  const panel=document.createElement('div');panel.id='panel-launcher';panel.className='tab-panel';
+  panel.innerHTML=`<div class="master-top"><span class="master-brand">PoE2 Master</span><input id="master-path" aria-label="Índice do jogo" placeholder="Path of Exile 2 / Bundles2 / _.index.bin"><button id="master-browse">Selecionar</button><button id="master-check">Status</button><button id="master-advanced">PoEformance →</button><button id="master-close" title="Fechar">×</button></div>
+    <div class="master-bar"><select id="master-preset" aria-label="Preset"><option value="none">Tudo desabilitado</option><option value="minimal">Mapa e interface</option><option value="clarity">Clareza · experimental</option><option value="balanced">Equilibrado · experimental</option><option value="performance">Desempenho · experimental</option></select><button id="master-load-preset">Selecionar preset</button><button id="master-load-applied">Carregar seleção aplicada</button><span class="master-caption">tiny + PoeRedux + PoEformance · um app</span></div>
+    <div class="master-workspace"><div id="master-cards"></div><aside id="master-details"><h3>Escolha uma opção</h3><p>Todas começam desligadas. Selecione um cartão para ajustar seus detalhes.</p><p>Marcar opções não altera o jogo. Aplicar grava os patches selecionados e restaura os anteriormente aplicados que foram desmarcados.</p><p class="master-warning">Aguarde o teste de estabilidade antes de ativar automações de vida/mana.</p></aside></div>
+    <div class="master-bottom"><div id="master-status" role="status" aria-live="polite">Carregando catálogo. Nenhuma gravação iniciada.</div><button id="master-monitor">Conectar monitor</button><button id="master-restore">Restaurar original</button><button id="master-apply">Aplicar 0 patches</button><button id="master-launch">Abrir jogo</button></div>`;
+  $('content').append(panel);
+  panel.querySelector('.master-top').onmousedown=headerDragStart;
+  panel.querySelector('.master-top').ondblclick=headerDblClick;
+  function el(tag,text,parent){const n=document.createElement(tag);if(text)n.textContent=text;if(parent)parent.append(n);return n;}
+  function message(text){$('master-status').textContent=text;}
+  function busy(value){state.busy=value;panel.querySelectorAll('button').forEach(b=>b.disabled=value);}
+  function home(){document.body.classList.add('master-home');switchCategory('launcher');if(!state.loaded&&!state.busy)send('catalog');}
+  function send(command){
+    if(state.busy)return;
+    if(command!=='browse')busy(true);
+    message(command==='catalog'?'Carregando opções…':'Executando '+command+'…');
+    ahkCall('MasterCommand',JSON.stringify({command,indexPath:$('master-path').value.trim(),patches:selection()}));
+  }
+  function field(view,parent,text,key,value,type='text',min,max,step){
+    const label=el('label',text,parent),input=el('input','',label);input.type=type;input.value=value;input.dataset.setting=key;
+    if(min!==undefined)input.min=min;if(max!==undefined)input.max=max;if(step!==undefined)input.step=step;
+    view.fields.set(key,input);return input;
+  }
+  function check(parent,text,checked){const label=el('label','',parent);label.className='master-switch';const input=el('input','',label);input.type='checkbox';input.checked=checked;label.append(document.createTextNode(text));return input;}
+  function count(){const amount=[...state.views.values()].filter(v=>v.toggle.checked).length;$('master-apply').textContent='Aplicar '+amount+' patches';}
+  function select(id){
+    state.selected=id;for(const [key,v]of state.views){v.card.classList.toggle('selected',key===id);v.details.hidden=key!==id;}
+  }
+  function render(){
+    $('master-cards').replaceChildren();$('master-details').replaceChildren();state.views.clear();
+    for(const group of groups){
+      const column=el('div','',$('master-cards'));column.className='master-column';el('h3',group.title,column);
+      for(const id of group.ids){
+        const patch=state.catalog.find(p=>p.id===id);if(!patch)continue;
+        const card=el('section','',column);card.className='master-card';card.dataset.patch=id;card.tabIndex=0;
+        const label=el('label',names[id]||patch.name,card),toggle=el('input','',label);toggle.type='checkbox';toggle.checked=false;toggle.setAttribute('aria-label',names[id]||patch.name);
+        toggle.onclick=e=>e.stopPropagation();toggle.onchange=count;label.onclick=e=>e.stopPropagation();
+        el('p',patch.description,card);el('span',patch.experimental?'Experimental':'Desabilitado por padrão',card).className='master-badge';
+        const details=el('div','',$('master-details'));details.hidden=true;el('h3',names[id]||patch.name,details);el('p',patch.description,details);
+        if(patch.experimental)el('p','Pode alterar fortemente a imagem. Teste uma opção por vez.',details).className='master-warning';
+        const view={card,toggle,details,fields:new Map(),switches:new Map(),icons:new Map(),groups:new Map(),lines:new Map(),kept:null};state.views.set(id,view);
+        if(id==='camera')field(view,details,'Zoom (1,2–10x)','zoom',2.4,'number',1.2,10,0.1);
+        if(id==='minimap'){
+          field(view,details,'Revelação (0–1)','reveal',1,'number',0,1,0.01);
+          field(view,details,'Cor do chão','walkableColor','#000000','color');field(view,details,'Opacidade chão','walkableOpacity',0.3,'number',0,1,0.01);
+          field(view,details,'Cor das paredes','edgeColor','#ffffff','color');field(view,details,'Opacidade paredes','edgeOpacity',0.1,'number',0,1,0.01);
+        }
+        for(const sw of patch.switches||[]){
+          view.switches.set(sw.id,check(details,sw.name,sw.enabled));
+          if(sw.icon){const label=el('label','Ícone nativo',details),input=el('input','',label);input.type='text';input.value=sw.icon;input.maxLength=100;input.className='master-icon';view.icons.set(sw.id,input);}
+        }
+        if(patch.kept){el('p','Pastas/efeitos preservados (uma por linha). Os demais serão reduzidos.',details);view.kept=el('textarea','',details);view.kept.value=patch.kept.join('\n');view.kept.setAttribute('aria-label','Efeitos preservados');}
+        if(patch.colorGroups){
+          const colors=el('div','',details);colors.className='master-colors';
+          for(const group of patch.colorGroups){const label=el('label',group.id,colors),input=el('input','',label);input.type='color';input.value=group.color;view.groups.set(group.id,input);}
+          const search=el('input','',details);search.type='search';search.placeholder='Buscar modificador…';search.setAttribute('aria-label','Buscar modificador');
+          for(const line of patch.colorLines){
+            const row=el('div','',details);row.className='master-modline';const enabled=check(row,line.text,line.choice.enabled),choice=el('select','',row);
+            for(const group of patch.colorGroups){const opt=el('option',group.id,choice);opt.value=group.id;}choice.value=line.choice.group;
+            view.lines.set(line.key,{row,enabled,choice,text:line.text});
+          }
+          search.oninput=()=>{for(const line of view.lines.values())line.row.hidden=!line.text.toLowerCase().includes(search.value.toLowerCase());};
+        }
+        card.onclick=()=>select(id);card.onkeydown=e=>{if(e.target===card&&(e.key==='Enter'||e.key===' ')){e.preventDefault();select(id);}};
+      }
+    }
+    select('camera');count();
+  }
+  function selection(){return [...state.views].filter(([,v])=>v.toggle.checked).map(([id,v])=>{
+    const settings={},icons={},patch=state.catalog.find(p=>p.id===id);
+    for(const [key,input]of v.fields)settings[key]=input.type==='number'?Number(input.value):input.value;
+    if(v.switches.size){settings.off=[];settings.on=[];for(const sw of patch.switches){if(sw.enabled&&!v.switches.get(sw.id).checked)settings.off.push(sw.id);if(!sw.enabled&&v.switches.get(sw.id).checked)settings.on.push(sw.id);}}
+    for(const [key,input]of v.icons)icons[key]=input.value.trim();
+    if(v.kept){const kept=v.kept.value.split(/\r?\n/).map(s=>s.trim().toLowerCase()).filter(Boolean);settings.keep=kept.filter(k=>!patch.kept.includes(k));settings.dontKeep=patch.kept.filter(k=>!kept.includes(k));}
+    if(v.groups.size){settings.groups={};settings.lines={};for(const [key,input]of v.groups)settings.groups[key]=input.value;for(const [key,line]of v.lines)settings.lines[key]={on:line.enabled.checked,group:line.choice.value};}
+    return {id,settings:Object.keys(settings).length?settings:undefined,icons:Object.keys(icons).length?icons:undefined};
+  });}
+  function restoreSelection(saved){
+    render();
+    for(const s of saved||[]){const v=state.views.get(s.id);if(!v)continue;v.toggle.checked=true;
+      for(const [key,input]of v.fields)if(s.settings?.[key]!==undefined)input.value=s.settings[key];
+      for(const [key,input]of v.icons)if(s.icons?.[key]!==undefined)input.value=s.icons[key];
+      const patch=state.catalog.find(p=>p.id===s.id);for(const sw of patch.switches||[])v.switches.get(sw.id).checked=sw.enabled?!s.settings?.off?.includes(sw.id):!!s.settings?.on?.includes(sw.id);
+      if(v.kept)v.kept.value=[...patch.kept.filter(k=>!s.settings?.dontKeep?.includes(k)),...(s.settings?.keep||[])].join('\n');
+      for(const [key,input]of v.groups)if(s.settings?.groups?.[key])input.value=s.settings.groups[key];
+      for(const [key,line]of v.lines){const value=s.settings?.lines?.[key];if(value){line.enabled.checked=value.on;line.choice.value=value.group;}}
+    }count();
+  }
+  window.masterReceive=result=>{
+    busy(false);if(!result.ok){message('Falha: '+(result.error||'sem resultado'));return;}
+    if(result.selectedPath!==undefined){if(result.selectedPath){$('master-path').value=result.selectedPath;send('status');}else message('Seleção cancelada.');return;}
+    if(result.patches){state.catalog=result.patches;state.loaded=true;render();message('Todas as opções desabilitadas. Nenhum patch aplicado por esta tela.');send('status');return;}
+    if(result.indexPath){$('master-path').value=result.indexPath;state.applied=result.applied;
+      message('Jogo '+(result.gameRunning?'aberto':'fechado')+' · Backup '+(result.backupExists?'disponível':'ausente')+(result.applied?'\nÚltima operação: '+result.applied.completedUtc:'\nNenhuma aplicação registrada.')+
+        (result.migrationRequired?'\nMigração pendente: restaure os patches no tiny/PoeRedux antes de aplicar aqui.':'')+(result.interrupted?'\nOperação interrompida: restaure antes de aplicar.':''));return;}
+    message((result.command==='restore'?'Original restaurado.':'Aplicação concluída.')+'\nGravados: '+result.filesWritten+' · Restaurados: '+result.filesRestored+(result.notFound?.length?'\nNão validados: '+result.notFound.join(', '):'')+(result.notes?.length?'\n'+result.notes.join('\n'):''));
+    if(result.command==='restore'){state.applied=null;render();}
+  };
+  window.masterMonitorEnabled=()=>{state.monitor=true;$('master-monitor').textContent='Monitor conectado';message('Monitor ativado. Automações permanecem desligadas.');};
+  $('master-advanced').onclick=()=>{document.body.classList.remove('master-home');switchCategory('game');};
+  $('master-monitor').onclick=()=>{ahkCall('MasterEnableMonitor');};
+  $('master-close').onclick=()=>ahkCall('WinClose');
+  $('master-browse').onclick=()=>send('browse');$('master-check').onclick=()=>send('status');
+  $('master-apply').onclick=()=>{if([...state.views.values()].some(v=>v.toggle.checked&&[...v.fields.values()].some(i=>!i.checkValidity()))){message('Confira os valores dos campos.');return;}send('apply');};
+  $('master-restore').onclick=()=>send('restore');$('master-launch').onclick=()=>ahkCall('StartGame');
+  $('master-load-applied').onclick=()=>{if(state.applied){restoreSelection(state.applied.patches);message('Seleção aplicada carregada. Nenhum arquivo foi alterado.');}else message('Confira uma instalação com aplicação registrada primeiro.');};
+  $('master-load-preset').onclick=()=>{render();for(const [id,v]of state.views)v.toggle.checked=profiles[$('master-preset').value].includes(id);
+    if($('master-preset').value!=='none')for(const [id,keys]of Object.entries({environment:['area','effect_spawner'],'post-process':['bloom']})){for(const key of keys){const input=state.views.get(id)?.switches.get(key);if(input)input.checked=false;}}
+    count();message('Preset selecionado. Clique em Aplicar para gravar.');};
+  home();
+})();

@@ -1,0 +1,96 @@
+; Unified patch host. Jobs run out of process so scanning bundles never blocks
+; the radar/WebView thread. Settings and paths travel through JSON, not a shell.
+MasterInit()
+{
+    global g_masterJob, g_masterBackendExe
+    g_masterJob := 0
+    g_masterBackendExe := A_ScriptDir "\backend\publish\Poe2Master.Backend.exe"
+}
+
+; Enables the existing live monitor in this same window. Startup stays free of
+; process attachment until explicitly requested; automated inputs remain off.
+MasterEnableMonitor()
+{
+    global g_launcherOnly, g_updatesPaused, g_autoPilotEnabled, g_hotkeyGroups, g_hkEvalInterval
+    if !g_launcherOnly
+        return
+    for group in g_hotkeyGroups
+        group["enabled"] := 0
+    g_autoPilotEnabled := false
+    g_updatesPaused := false
+    g_launcherOnly := false
+    HotkeysRegisterAll()
+    RegisterCombatHotkey()
+    RegisterW2STuneHotkeys()
+    SetTimer(HotkeysEvaluateTick, g_hkEvalInterval)
+    SetTimer(UpdateRadarFast, 50)
+    SetTimer(ReadAndShow, 2000)
+    SetTimer(EnsureConnected, 2000)
+    EnsureConnected()
+    WebViewExec('window.masterMonitorEnabled && window.masterMonitorEnabled();')
+}
+
+; Starts one backend request at a time. Browse is a native file picker; it does
+; not mutate the game. All game guards are repeated inside the backend.
+MasterCommand(payload)
+{
+    global g_masterJob, g_masterBackendExe
+    if IsObject(g_masterJob)
+        return
+    try
+    {
+        request := JsonFull_Parse(payload)
+        if !(request is Map) || !request.Has("command")
+            throw Error("Invalid launcher request.")
+        command := request["command"]
+        if (command = "browse")
+        {
+            path := FileSelect(1, , "Select PoE2 Bundles2\_.index.bin", "Game index (*.bin)")
+            if (path != "")
+                IniWrite(path, _ConfigPath(), "GgpkTools", "lastIndexPath")
+            WebViewExec("window.masterReceive(" JsonFull_Stringify(Map("ok", 1, "selectedPath", path)) ");")
+            return
+        }
+        ; Preserve the original JSON types. JsonFull maps booleans/null to AHK
+        ; numbers/strings, so reserializing patch settings would corrupt them.
+        inputJson := payload
+        if (command = "status" && (!request.Has("indexPath") || request["indexPath"] = ""))
+            inputJson := JsonFull_Stringify(Map("command", "status", "indexPath", IniRead(_ConfigPath(), "GgpkTools", "lastIndexPath", "")))
+        exe := g_masterBackendExe
+        if !FileExist(exe)
+            throw Error("Unified backend missing. Run scripts\build-launcher.ps1 first.")
+        directory := EnvGet("LOCALAPPDATA") "\poe2-master\jobs\" A_NowUTC "-" DllCall("GetCurrentProcessId") "-" A_TickCount
+        DirCreate(directory)
+        input := directory "\request.json", output := directory "\result.json"
+        FileAppend(inputJson, input, "UTF-8-RAW")
+        Run('"' exe '" "' input '" "' output '"', A_ScriptDir, "Hide", &pid)
+        g_masterJob := Map("pid", pid, "output", output, "directory", directory)
+        SetTimer(MasterPoll, 200)
+    }
+    catch as e
+    {
+        try LogError("MasterCommand", e)
+        WebViewExec("window.masterReceive(" JsonFull_Stringify(Map("ok", 0, "error", e.Message)) ");")
+    }
+}
+
+; The result is emitted atomically by the backend. A vanished process without
+; a result is a failure, never a successful apply or restore.
+MasterPoll()
+{
+    global g_masterJob
+    if !IsObject(g_masterJob) || ProcessExist(g_masterJob["pid"])
+        return
+    SetTimer(MasterPoll, 0)
+    try
+    {
+        result := FileRead(g_masterJob["output"], "UTF-8")
+        if !(JsonFull_Parse(result) is Map)
+            throw Error("Backend returned invalid JSON.")
+        WebViewExec("window.masterReceive(" result ");")
+    }
+    catch as e
+        WebViewExec("window.masterReceive(" JsonFull_Stringify(Map("ok", 0, "error", "Backend failed: " e.Message)) ");")
+    ; Keep requests/results for diagnosis; they contain no credentials.
+    g_masterJob := 0
+}

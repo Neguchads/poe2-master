@@ -37,7 +37,8 @@ class PoE2GameStateReader extends PoE2InventoryReader
             "CreateCharacterState",
             "SelectCharacterState",
             "DeleteCharacterState",
-            "LoadingState"
+            "LoadingState",
+            "UnknownState"
         ]
         this.LastAreaInstanceAddress := 0
         this.LastAreaHash := 0
@@ -266,7 +267,7 @@ class PoE2GameStateReader extends PoE2InventoryReader
         scanBase := this.Mem.ScanBase ? this.Mem.ScanBase : this.Mem.ModuleBase
         scanSize := this.Mem.ScanSize ? this.Mem.ScanSize : this.Mem.ModuleSize
 
-        parsed := this.ParsePattern("48 39 2D ^ ?? ?? ?? ?? 0F 85 ?? ?? ?? ?? B9 40 01 00 00")
+        parsed := this.ParsePattern(PoE2StaticOffsetsPatterns.GetAll()[1]["pattern"])
         patternLen := parsed["data"].Length
         chunkSize := 2 * 1024 * 1024
         overlap := Max(0, patternLen - 1)
@@ -561,7 +562,7 @@ class PoE2GameStateReader extends PoE2InventoryReader
     }
 
     ; Collects GameStates address candidates via a broader heuristic scan and returns the first valid one.
-    ; Returns: first validated candidate address, or the first raw candidate if none validate.
+    ; Returns: first validated candidate address, or zero when none validate.
     ResolveGameStatesAddressFallback()
     {
         candidates := this.ScanForGameStatesCandidates()
@@ -571,7 +572,7 @@ class PoE2GameStateReader extends PoE2InventoryReader
                 return candidate["calculated"]
         }
 
-        return candidates.Length ? candidates[1]["calculated"] : 0
+        return 0
     }
 
     ; Returns the full list of named byte-signature patterns from PoE2StaticOffsetsPatterns.
@@ -1018,8 +1019,8 @@ class PoE2GameStateReader extends PoE2InventoryReader
 
                 for patternAddr in matches
                 {
-                    relOffset := this.Mem.ReadInt(patternAddr + 3)
-                    nextInstruction := patternAddr + 7
+                    relOffset := this.Mem.ReadInt(patternAddr + patternLen)
+                    nextInstruction := patternAddr + patternLen + 4
                     gameStatesAddr := nextInstruction + relOffset
 
                     if this.IsProbablyValidPointer(gameStatesAddr)
@@ -1086,7 +1087,7 @@ class PoE2GameStateReader extends PoE2InventoryReader
         statesByIndex := []
         statesByAddress := Map()
         statesBase := staticGameStatePtr + PoE2Offsets.GameState["States"]
-        loop 12
+        loop this.StateNames.Length
         {
             idx := A_Index - 1
             stateAddr := this.Mem.ReadPtr(statesBase + (idx * PoE2Offsets.GameState["StateEntrySize"]))
@@ -1137,7 +1138,7 @@ class PoE2GameStateReader extends PoE2InventoryReader
         statesByIndex := []
         statesByAddress := Map()
         statesBase := staticGameStatePtr + PoE2Offsets.GameState["States"]
-        loop 12
+        loop this.StateNames.Length
         {
             idx := A_Index - 1
             stateAddr := this.Mem.ReadPtr(statesBase + (idx * PoE2Offsets.GameState["StateEntrySize"]))
@@ -1435,11 +1436,10 @@ class PoE2GameStateReader extends PoE2InventoryReader
         ; = uiManagerPtr = UiRootStructPtr for KB/M, GamepadUiRootStructPtr for
         ; controller). The PoE2 v4.5 UI patch dropped the old GameUiPtr indirection,
         ; which left every panel/map/chat read off-base (radar gate: no-largemap).
-        isControllerMode := !this.IsProbablyValidPointer(uiRootStructPtr)
-        if isControllerMode
-            activeGameUiPtr := this.Mem.ReadPtr(inGameStateAddress + PoE2Offsets.InGameState["GamepadUiRootStructPtr"])
-        else
-            activeGameUiPtr := uiRootStructPtr
+        inputStatePtr := this.Mem.ReadPtr(inGameStateAddress + PoE2Offsets.InGameState["InputStatePtr"])
+        isControllerMode := this.IsProbablyValidPointer(inputStatePtr)
+            && this.Mem.ReadUChar(inputStatePtr + PoE2Offsets.InGameState["InputMode"]) = 1
+        activeGameUiPtr := uiRootStructPtr
 
         if this.IsProbablyValidPointer(uiRootStructPtr)
         {
@@ -1530,67 +1530,19 @@ class PoE2GameStateReader extends PoE2InventoryReader
             }
         }
 
-        ; ChatParentUiElement — IsChatActive detection.
-        ; Strategy: check background alpha on chatParent and its first children (float4 .W and uint approach).
-        ; Also check visibility flags as a secondary signal.
+        ; PoE 1.0 stores chat focus in flag bit 18; alpha stays opaque even when closed.
+        ; Read only the validated parent instead of interpreting unrelated bytes as float colors.
         chatAlphaFloat := 0.0
         chatAlpha := 0
         isChatActive := false
         chatDebugInfo := ""
         if this.IsProbablyValidPointer(chatParentPtr)
         {
-            bgColorOffset := PoE2Offsets.UiElementBase["BackgroundColor"]
-            childrenFirstOffset := PoE2Offsets.UiElementBase["ChildrenFirst"]
-            flagsOffset := PoE2Offsets.UiElementBase["Flags"]
-
-            ; Read raw values at BackgroundColor offset from parent for diagnostics
-            parentFloatW := this.Mem.ReadFloat(chatParentPtr + bgColorOffset + 12)
-            parentUint := this.Mem.ReadUInt(chatParentPtr + bgColorOffset)
-            parentFlags := this.Mem.ReadUInt(chatParentPtr + flagsOffset)
-            parentVisible := (parentFlags >> 11) & 1
-
-            bestAlpha := parentFloatW
-            bestSource := "parent-float"
-            chatDebugInfo := "pF=" Round(parentFloatW, 3) " pU=" Format("0x{:08X}", parentUint) " pVis=" parentVisible
-
-            ; Check children
-            childrenFirst := this.Mem.ReadPtr(chatParentPtr + childrenFirstOffset)
-            childrenLast := this.Mem.ReadPtr(chatParentPtr + childrenFirstOffset + A_PtrSize)
-            childCount := 0
-            if (this.IsProbablyValidPointer(childrenFirst) && this.IsProbablyValidPointer(childrenLast) && childrenLast > childrenFirst)
-                childCount := Min(Floor((childrenLast - childrenFirst) / A_PtrSize), 8)
-
-            chatDebugInfo .= " ch=" childCount
-            idx := 0
-            while (idx < childCount && idx < 5)
-            {
-                childPtr := this.Mem.ReadPtr(childrenFirst + idx * A_PtrSize)
-                if this.IsProbablyValidPointer(childPtr)
-                {
-                    cFloatW := this.Mem.ReadFloat(childPtr + bgColorOffset + 12)
-                    cUint := this.Mem.ReadUInt(childPtr + bgColorOffset)
-                    cFlags := this.Mem.ReadUInt(childPtr + flagsOffset)
-                    cVis := (cFlags >> 11) & 1
-                    chatDebugInfo .= " c" idx "F=" Round(cFloatW, 3) "/U=" Format("0x{:X}", cUint) "/V=" cVis
-
-                    if (cFloatW > bestAlpha)
-                    {
-                        bestAlpha := cFloatW
-                        bestSource := "child" idx "-float"
-                    }
-                    cUintAlpha := (cUint >> 24) & 0xFF
-                    if (cUintAlpha / 255.0 > bestAlpha)
-                    {
-                        bestAlpha := cUintAlpha / 255.0
-                        bestSource := "child" idx "-uint"
-                    }
-                }
-                idx += 1
-            }
-
-            chatAlphaFloat := bestAlpha
-            chatAlpha := Round(chatAlphaFloat * 255)
-            isChatActive := chatAlpha >= 0x8C
+            chatFlags := this.Mem.ReadUInt(chatParentPtr + PoE2Offsets.UiElementBase["Flags"])
+            isChatActive := (chatFlags & 0x40000) != 0
+            chatAlpha := isChatActive ? 255 : 0
+            chatAlphaFloat := chatAlpha / 255.0
+            chatDebugInfo := "flags=" Format("0x{:X}", chatFlags)
         }
 
         return Map(
@@ -2933,7 +2885,7 @@ class PoE2GameStateReader extends PoE2InventoryReader
             statesByIndex := []
             statesByAddress := Map()
             statesBase := staticGameStatePtr + PoE2Offsets.GameState["States"]
-            loop 12
+            loop this.StateNames.Length
             {
                 idx := A_Index - 1
                 stateAddr := this.Mem.ReadPtr(statesBase + (idx * PoE2Offsets.GameState["StateEntrySize"]))

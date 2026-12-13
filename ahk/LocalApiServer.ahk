@@ -434,12 +434,21 @@ _LocalApiSend(sock, status, contentType, bodyText)
 ; Compact live-state JSON: connection, area, vitals and entity counts.
 _LocalApiBuildStateJson()
 {
-    global g_radarLastSnap, g_isConnected
+    global g_radarLastSnap, g_radarLastSnapTick, g_isConnected, g_updatesPaused
+    global g_autoPilotEnabled, g_autoPilotState, g_autoPilotReason
+    global g_combatLastReason, g_exploreLastReason, g_lootLastReason
     snap := (IsSet(g_radarLastSnap) && g_radarLastSnap is Map) ? g_radarLastSnap : 0
 
     st := Map()
     st["connected"] := (IsSet(g_isConnected) && g_isConnected) ? true : false
-    if !IsObject(snap)
+    ; Expose the existing UI diagnostics so MCP clients can distinguish a blocked bot from a working one.
+    st["automation"] := Map("enabled", g_autoPilotEnabled ? true : false,
+        "state", g_autoPilotState, "reason", g_autoPilotReason,
+        "combat", g_combatLastReason, "exploration", g_exploreLastReason, "loot", g_lootLastReason)
+    fresh := (st["connected"] && !g_updatesPaused && IsSet(g_radarLastSnapTick)
+        && g_radarLastSnapTick && (A_TickCount - g_radarLastSnapTick) <= 1000)
+    st["fresh"] := fresh ? true : false
+    if !fresh || !IsObject(snap)
     {
         st["inGame"] := false
         return JsonFull_Stringify(st)

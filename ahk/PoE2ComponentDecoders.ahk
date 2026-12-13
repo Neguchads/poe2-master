@@ -288,18 +288,17 @@ class PoE2ComponentDecoders
             return out
 
         bucketAddress := componentLookupPtr + PoE2Offsets.ComponentLookup["Bucket"]
-        bucketCapacity := this.Mem.ReadInt(bucketAddress + PoE2Offsets.StdBucket["Capacity"])
-        if (bucketCapacity <= 0 || bucketCapacity > 4096)
-            return out
-
         dataFirst := this.Mem.ReadInt64(bucketAddress + PoE2Offsets.StdBucket["Data"])
         dataLast := this.Mem.ReadInt64(bucketAddress + PoE2Offsets.StdBucket["DataLast"])
         if (dataFirst <= 0 || dataLast < dataFirst)
             return out
 
         entrySize := PoE2Offsets.ComponentLookupEntry["Size"]
-        rawCount := Floor((dataLast - dataFirst) / entrySize)
-        if (rawCount <= 0)
+        ; PoE 1.0 uses a StdVector here, not the old bucket with a capacity at +0x20.
+        ; Validate its own bounds rather than rejecting every named component on unrelated bytes.
+        rawBytes := dataLast - dataFirst
+        rawCount := Floor(rawBytes / entrySize)
+        if (Mod(rawBytes, entrySize) != 0 || rawCount <= 0 || rawCount > 512)
             return out
 
         readCount := Min(rawCount, 256)
@@ -377,7 +376,7 @@ class PoE2ComponentDecoders
     {
         ; Batch-read 10 bytes covering all Targetable flags (0x51..0x5A)
         static tgtBase := PoE2Offsets.Targetable["IsTargetable"]
-        tgtBuf := this.Mem.ReadBytes(componentPtr + tgtBase, 10)
+        tgtBuf := this.Mem.ReadBytes(componentPtr + tgtBase, 12)
         if !tgtBuf
             return 0
 
@@ -385,9 +384,9 @@ class PoE2ComponentDecoders
         isHighlightableRaw     := NumGet(tgtBuf.Ptr, 1, "UChar")  ; 0x52
         isTargetedByPlayerRaw  := NumGet(tgtBuf.Ptr, 2, "UChar")  ; 0x53
         meetsQuestStateRaw     := NumGet(tgtBuf.Ptr, 5, "UChar")  ; 0x56
-        needsTrueRaw           := NumGet(tgtBuf.Ptr, 7, "UChar")  ; 0x58
-        hiddenFromPlayerRaw    := NumGet(tgtBuf.Ptr, 8, "UChar")  ; 0x59
-        needsFalseRaw          := NumGet(tgtBuf.Ptr, 9, "UChar")  ; 0x5A
+        needsTrueRaw           := NumGet(tgtBuf.Ptr, 9, "UChar")  ; 0x72
+        hiddenFromPlayerRaw    := NumGet(tgtBuf.Ptr, 10, "UChar") ; 0x73
+        needsFalseRaw          := NumGet(tgtBuf.Ptr, 11, "UChar") ; 0x74
 
         plausible := (isTargetableRaw <= 1)
             && (isHighlightableRaw <= 1)

@@ -18,6 +18,10 @@
 #Warn LocalSameAsGlobal, Off
 
 SetWorkingDir(A_ScriptDir)
+g_launcherOnly := false
+for startupArg in A_Args
+    if (startupArg = "--launcher-only")
+        g_launcherOnly := true
 #Include Lib/WebViewToo.ahk
 #Include ahk/PoE2MemoryReader.ahk
 #Include ahk/PatchChecker.ahk
@@ -47,7 +51,7 @@ When you create new functions, always add a 2-3 line comment beforehand: what th
 When you create new variables, always name them meaningfully and follow the existing general style.
 */
 
-POEFORMANCE_VERSION := "0.45.13.3"
+POEFORMANCE_VERSION := "0.45.13.5"
 
 ; ── WebView2Loader.dll bundling (compiled .exe only) ──────────────────────
 ; Lib/WebView2.ahk loads WebView2Loader.dll via DllCall, with a fallback that
@@ -129,6 +133,7 @@ g_atlasRender := 0              ; Atlas render snapshot (built by TryBuildAtlasR
 g_localApiEnabled := false   ; local HTTP API (MCP backend) — opt-in; seeded by LoadLocalApiConfig()
 g_localApiPort := 7777       ; loopback port for the local HTTP API
 g_radarLastSnap := 0   ; last successful radar snapshot — used by Dump Entities button
+g_radarLastSnapTick := 0 ; input automation rejects snapshots older than one second
 g_radarReadMs := 0  ; Last ReadRadarSnapshot() duration (ms)
 g_radarRenderMs := 0  ; Last RadarOverlay.Render() duration (ms)
 g_radarFps := 0  ; Achieved overlay frames per second
@@ -340,13 +345,35 @@ HotkeysLoadConfig()
 HotkeysSeedFlaskPresets()   ; one-time: create the default "Flasks" hotkey group (replaces AutoFlask)
 g_hkOneShotPerTick := (IniRead(_ConfigPath(), "Hotkeys", "oneShotPerTick", "0") = "1")
 
+; The unified entry point starts with every live feature off. Loading a saved
+; profile must not reactivate input automation or overlays without an action.
+if g_launcherOnly
+{
+    g_updatesPaused := true
+    g_autoPilotEnabled := false
+    g_autoFlaskEnabled := false
+    g_radarEnabled := false
+    g_playerHudEnabled := false
+    g_mapHackEnabled := false
+    g_zoneNavEnabled := false
+    g_rangeCirclesEnabled := false
+    g_atlasOverlayEnabled := false
+    g_alertsEnabled := false
+    g_ltEnabled := false
+    g_localApiEnabled := false
+    g_debugMode := false
+    for startupGroup in g_hotkeyGroups
+        startupGroup["enabled"] := 0
+}
+
 ; Schedule an auto-refresh check shortly after startup. Runs on a
 ; background timer so it doesn't block the GUI: PoE2 may not be open
 ; yet, the user may not have published the ggpk-tools binary, etc. —
 ; MaybeAutoRefresh handles all those cases gracefully (logs + retries
 ; / skips). The 8-second delay gives the WebView a chance to attach
 ; first, so the status callback has somewhere to land.
-SetTimer(() => GgpkToolBridge.MaybeAutoRefresh(), -8000)
+if !g_launcherOnly
+    SetTimer(() => GgpkToolBridge.MaybeAutoRefresh(), -8000)
 
 ; AutoPilot is now the only user-facing toggle for combat+explore; the
 ; sub-flags are kept for status display and config persistence but must
@@ -355,16 +382,22 @@ SetTimer(() => GgpkToolBridge.MaybeAutoRefresh(), -8000)
 ; vice-versa from a stale config from before the unification).
 g_combatAutoEnabled := g_autoPilotEnabled
 g_exploreEnabled := g_autoPilotEnabled
-RegisterCombatHotkey()
-RegisterW2STuneHotkeys()   ; Ctrl +/- tune g_combatW2SScale in-game (only while PoE2 is focused)
-_AIP_RegisterProbeHotkeys()   ; TEMP: Ctrl+Alt+Shift+T triggers the Targetable probe in-game
+if !g_launcherOnly
+{
+    RegisterCombatHotkey()
+    RegisterW2STuneHotkeys()
+    _AIP_RegisterProbeHotkeys()
+}
 
 ; Custom hotkeys: bind user-defined hotkeys and start the condition evaluator.
-HotkeysRegisterAll()
-SetTimer(HotkeysEvaluateTick, g_hkEvalInterval)
+if !g_launcherOnly
+{
+    HotkeysRegisterAll()
+    SetTimer(HotkeysEvaluateTick, g_hkEvalInterval)
+}
 
 ; ── WebViewGui ────────────────────────────────────────────────────────────────
-g_webGui := WebViewGui("+AlwaysOnTop +Resize -Caption +Border", "PoEformance", , { DefaultWidth: g_winW, DefaultHeight: g_winH })
+g_webGui := WebViewGui("+AlwaysOnTop +Resize -Caption +Border", "PoE2 Master", , { DefaultWidth: g_winW, DefaultHeight: g_winH })
 
 ; Override WebViewToo's compiled-mode behaviour.
 ; The library auto-calls BrowseExe() when A_IsCompiled is true, which sets
@@ -477,10 +510,14 @@ try
 }
 ; AutoFlask retired — replaced by the default "Flasks" hotkey presets (HotkeysSeedFlaskPresets).
 ; The TryAutoFlask* / ReadAutoFlaskSnapshot code is now dead and pending removal.
-SetTimer(UpdateRadarFast, 50)
-SetTimer(ReadAndShow, 2000)
-SetTimer(EnsureConnected, 2000)
-EnsureConnected()  ; immediate first attempt
+MasterInit()
+if !g_launcherOnly
+{
+    SetTimer(UpdateRadarFast, 50)
+    SetTimer(ReadAndShow, 2000)
+    SetTimer(EnsureConnected, 2000)
+    EnsureConnected()  ; immediate first attempt
+}
 return
 
 ; Drives the PoE2 connection state machine. Called every 2 s by a
@@ -934,6 +971,7 @@ OnTreeTabChanged(*)
 #Include ahk/DebugDump.ahk
 #Include ahk/ToggleHandlers.ahk
 #Include ahk/BridgeDispatch.ahk
+#Include ahk/MasterLauncher.ahk
 #Include ahk/LocalApiServer.ahk
 #Include ahk/GgpkToolBridge.ahk
 

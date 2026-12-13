@@ -279,7 +279,7 @@ _HotkeysOutputReadiness(hk)
         slot   := out.Has("slot") ? (out["slot"] + 0) : 0
         slots  := _HotkeysFlaskSlots()
         if !(slots && slots is Map && slots.Has(slot))
-            return Map("ready", true, "cooldownMs", 0, "kind", "flask")   ; lenient when unreadable
+            return Map("ready", false, "cooldownMs", 0, "kind", "flask")  ; fail closed when unreadable
         s      := slots[slot]
         fs     := (s && s is Map && s.Has("flaskStats")) ? s["flaskStats"] : 0
         cur    := (fs && fs is Map && fs.Has("current")) ? (fs["current"] + 0) : 0
@@ -359,10 +359,11 @@ HotkeysSeedFlaskPresets()
 
     raw := [ Map(
         "name", "Flasks",
-        "enabled", 1,
+        "enabled", 0,
         "hotkeys", [
             Map(
                 "name", "Life Flask",
+                "cooldownMs", 2000,
                 "enabled", 1,
                 "trigger", "automated",
                 "focusOnly", 1,
@@ -372,6 +373,7 @@ HotkeysSeedFlaskPresets()
             ),
             Map(
                 "name", "Mana Flask",
+                "cooldownMs", 2000,
                 "enabled", 1,
                 "trigger", "automated",
                 "focusOnly", 1,
@@ -495,7 +497,10 @@ _HotkeysFindById(id)
 ; Returns the cached radar snapshot if it is a usable Map, else 0.
 _HotkeysSnap()
 {
-    global g_radarLastSnap
+    global g_radarLastSnap, g_radarLastSnapTick, g_isConnected, g_updatesPaused
+    if (!IsSet(g_isConnected) || !g_isConnected || !IsSet(g_updatesPaused) || g_updatesPaused
+        || !IsSet(g_radarLastSnapTick) || !g_radarLastSnapTick || (A_TickCount - g_radarLastSnapTick) > 1000)
+        return 0
     return (g_radarLastSnap && g_radarLastSnap is Map) ? g_radarLastSnap : 0
 }
 
@@ -507,6 +512,8 @@ _HotkeysSnap()
 HotkeysEvaluateTick()
 {
     global g_hotkeyGroups, g_hkRuntime, g_hkOneShotPerTick
+    if !_HotkeysSnap()
+        return
     _HotkeysCollectDebug()
     for grp in g_hotkeyGroups
     {
@@ -1150,6 +1157,8 @@ _HotkeysIsInjectedEcho(key)
 _HotkeysPassesGuards(hk)
 {
     global g_webGui
+    if !_HotkeysSnap()
+        return false
     ; Focus: only fire when the PoE2 window is foreground (the tool's own
     ; window counts as "not the game", matching AutoFlask behaviour).
     if (hk["focusOnly"])
@@ -1589,6 +1598,8 @@ _HotkeysDoRepeat(hk, a)
 ; passes (skill off cooldown). Used by repeat timers so each tick is gated.
 _HotkeysSendKeyIfReady(hk)
 {
+    if !_HotkeysPassesGuards(hk)
+        return
     rdy := _HotkeysOutputReadiness(hk)
     if !rdy["ready"]
         return

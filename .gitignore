@@ -51,3 +51,13 @@ data/raw_extracted/
 
 # Local-only dev / test entrypoints (not part of the shipped helper)
 dev/
+
+# Unified launcher build and local state
+.serena/
+**/bin/
+**/obj/
+backend/publish/
+dist/
+runtime/
+*.user
+**/node_modules/

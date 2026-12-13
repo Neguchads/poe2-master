@@ -1,0 +1,31 @@
+name: Unified launcher contracts
+on:
+  pull_request:
+  push:
+    branches: [feature/unified-launcher]
+permissions:
+  contents: read
+jobs:
+  contracts-and-ui:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - name: Build guarded backend
+        run: dotnet publish backend/Poe2Master.Backend -c Release -r win-x64 --self-contained true -o backend/publish
+      - name: Portable contracts (no proprietary Oodle DLL)
+        run: dotnet test backend/Poe2Master.Tests -c Release --filter 'FullyQualifiedName!~MixedTinyAndReduxApplyRestoreReturnsOriginalBytes'
+      - name: UI defaults, explicit activation and JSON contract
+        working-directory: ui
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm test
+      # Full native bundle/restore and AHK suites run locally through
+      # scripts/verify-launcher.ps1. No proprietary binary is uploaded to CI.

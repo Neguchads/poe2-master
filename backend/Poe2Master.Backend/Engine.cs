@@ -1,0 +1,138 @@
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using PoeRedux.Models;
+using PoeRedux.Patches;
+using PoeRedux.Services;
+
+namespace Poe2Master;
+
+public sealed record Request(string Command = "catalog", string IndexPath = "", Selection[]? Patches = null);
+public sealed record Selection(string Id, JsonObject? Settings = null, Dictionary<string, string>? Icons = null);
+
+/// <summary>One writer and one backup namespace per install. No patch is enabled implicitly.</summary>
+public static class Engine
+{
+    public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
+    public static string StateRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "poe2-master", "installs");
+
+    // A stable installation identity prevents restoring a different copy's originals.
+    public static string InstallId(string index) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(index).ToUpperInvariant())))[..24];
+
+    public static List<IPatch> Catalog() => [.. PatchCatalog.Create(PoeGame.PoE2), new TinySounds("skill-sounds"), new TinySounds("monster-sounds"), new TinySounds("disable-sounds"), new TinyCompact()];
+
+    // Reject unknown IDs and invalid settings before any game/backup file is opened.
+    public static List<IPatch> Select(Selection[] selections)
+    {
+        var catalog = Catalog().ToDictionary(p => p.Id);
+        var selected = new List<IPatch>();
+        foreach (var selection in selections)
+        {
+            if (!catalog.Remove(selection.Id, out var patch))
+                throw new InvalidDataException($"Unknown or duplicate patch: {selection.Id}");
+            if (selection.Settings is not null)
+            {
+                if (patch is not IPatchSettings configurable)
+                    throw new InvalidDataException($"Patch has no settings: {selection.Id}");
+                if (patch is Camera && selection.Settings["zoom"] is JsonNode z &&
+                    (!z.AsValue().TryGetValue<double>(out var zoom) || !double.IsFinite(zoom) || zoom < Camera.MinZoom || zoom > Camera.MaxZoom))
+                    throw new InvalidDataException("Camera zoom must be between 1.2 and 10.");
+                configurable.LoadSettings(selection.Settings);
+            }
+            if (selection.Icons is not null)
+            {
+                if (patch is not MonsterIcons icons) throw new InvalidDataException("Icons belong to monster-icons.");
+                foreach (var (id, icon) in selection.Icons)
+                {
+                    if (icons.IconOf(id) is null || string.IsNullOrWhiteSpace(icon) || icon.Length > 100 || icon.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '_'))
+                        throw new InvalidDataException($"Invalid icon: {id}");
+                    icons.SetIcon(id, icon);
+                }
+            }
+            selected.Add(patch);
+        }
+        return selected;
+    }
+
+    // Only the real PoE2 loose index is supported initially; GGPK can be added with
+    // equivalent installation checks rather than accepting arbitrary .bin files.
+    public static string ValidateIndex(string path)
+    {
+        var index = Path.GetFullPath(path);
+        if (!File.Exists(index) || !Path.GetFileName(index).Equals("_.index.bin", StringComparison.OrdinalIgnoreCase)
+            || !new DirectoryInfo(Path.GetDirectoryName(index)!).Name.Equals("Bundles2", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Select Path of Exile 2/Bundles2/_.index.bin.");
+        var install = Directory.GetParent(Path.GetDirectoryName(index)!)!.FullName;
+        if (!Directory.EnumerateFiles(install, "PathOfExile*.exe").Any())
+            throw new InvalidDataException("PoE2 executable not found beside Bundles2.");
+        return index;
+    }
+
+    public static bool GameRunning() => Process.GetProcesses().Any(p =>
+    {
+        using (p) return p.ProcessName.StartsWith("PathOfExile", StringComparison.OrdinalIgnoreCase);
+    });
+
+    // External writers do not share manifests. A conservative migration block is
+    // safer than labelling an already-modified file as an original.
+    public static string? ExternalBackupConflict()
+    {
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        if (File.Exists(Path.Combine(local, "tiny-poe2smoother", "poe2.bak")))
+            return "Restore in tiny-poe2smoother first, then archive its poe2.bak outside that folder. Existing tiny backup prevents a clean migration.";
+        if (Directory.Exists(Path.Combine(local, "PoeRedux", "Backups")) && Directory.EnumerateFiles(Path.Combine(local, "PoeRedux", "Backups"), "poe2.*").Any())
+            return "Restore the standalone PoeRedux backup before using the unified writer.";
+        return null;
+    }
+
+    // Catalog is read-only and independent of a running game. Mutations acquire an
+    // OS file lock before opening the backup store or index.
+    public static object Execute(Request request)
+    {
+        if (request.Command == "catalog")
+            return new { ok = true, patches = Catalog().Select(p => new
+            {
+                p.Id, p.Name, p.Description,
+                colorGroups = (p as ColorMods)?.Groups.Select(g => new { g.Id, color = g.Color.Hex }),
+                colorLines = (p as ColorMods)?.Lines.Select(l => new { l.Key, l.Text, l.Category, choice = ((ColorMods)p).DefaultChoice(l.Key) }),
+                kept = (p as FolderSweepPatch)?.Kept,
+                switches = (p as SwitchPatch)?.Switches.Select(s => new { s.Id, s.Name, enabled = s.OnByDefault, icon = (p as MonsterIcons)?.IconOf(s.Id) }),
+                settings = (p as IPatchSettings)?.SaveSettings(),
+                experimental = new[] { "environment", "light", "shadow", "post-process", "particles", "effects", "mtx", "black-screen", "camera" }.Contains(p.Id)
+            }) };
+        if (request.Command is not ("status" or "apply" or "restore")) throw new InvalidDataException("Unknown command.");
+        var index = ValidateIndex(request.IndexPath);
+        var directory = Path.Combine(StateRoot, InstallId(index));
+        Directory.CreateDirectory(directory);
+        using var installLock = new FileStream(Path.Combine(directory, "writer.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        BackupStore.BackupDirectory = Path.Combine(directory, "Backups");
+        var state = Path.Combine(directory, "applied.json");
+        if (request.Command == "status")
+            return new { ok = true, indexPath = index, gameRunning = GameRunning(), backupDirectory = BackupStore.BackupDirectory,
+                migrationRequired = ExternalBackupConflict(), interrupted = File.Exists(Path.Combine(directory, "pending.json")),
+                backupExists = BackupStore.HasBackup(PoeGame.PoE2), applied = File.Exists(state) ? JsonNode.Parse(File.ReadAllText(state)) : null };
+        if (GameRunning()) throw new InvalidOperationException("Close Path of Exile before applying or restoring patches.");
+        if (request.Command == "apply" && ExternalBackupConflict() is { } conflict) throw new InvalidOperationException(conflict);
+        var patches = request.Command == "restore" ? [] : Select(request.Patches ?? throw new InvalidDataException("Missing patches."));
+        // A pending marker survives crashes: recovery requires restore/Steam verification,
+        // and an unverified partial apply is never presented as successful.
+        var pending = Path.Combine(directory, "pending.json");
+        if (File.Exists(pending) && request.Command != "restore")
+            throw new InvalidOperationException("An earlier operation was interrupted. Restore first; if restoration fails, verify the game in Steam.");
+        if (request.Command == "restore" && !BackupStore.HasBackup(PoeGame.PoE2))
+            throw new InvalidOperationException("No unified backup found. Restore with the original tool or verify game files in Steam.");
+        File.WriteAllText(pending, JsonSerializer.Serialize(request, Json));
+        var result = GameIndex.Use(index, true, i => request.Command == "restore"
+            ? PatchRunner.Restore(i, PoeGame.PoE2) : PatchRunner.Run(i, patches, PoeGame.PoE2));
+        var summary = new { ok = true, command = request.Command, result.FilesChecked, result.FilesWritten, result.FilesRestored,
+            result.FilesBackedUp, result.FilesReplacedByGame, notFound = result.PatchesThatFoundNothing.Select(p => p.Id).ToArray(),
+            notes = patches.OfType<MonsterIcons>().SelectMany(p => p.Notes).ToArray(), backupDirectory = BackupStore.BackupDirectory };
+        var record = new { indexPath = index, completedUtc = DateTime.UtcNow, patches = request.Command == "restore" ? Array.Empty<Selection>() : request.Patches, result = summary };
+        File.WriteAllText(state + ".tmp", JsonSerializer.Serialize(record, Json));
+        File.Move(state + ".tmp", state, true);
+        File.Delete(pending);
+        return summary;
+    }
+}
