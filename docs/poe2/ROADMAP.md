@@ -14,7 +14,7 @@ Goal: one Redux-inspired application for tiny-compatible patch options, PoeRedux
 - [x] Live WebView2 UI: catalog/status, all OFF, color editor and same-window PoEformance panels. No game attach or writes during validation.
 - [x] Package/build/install/removal instructions and reproducible verification script. Local test package installed separately with desktop shortcut.
 - [x] First review findings addressed: safe interrupted recovery, immediately loadable applied state, truthful monitor activation, startup bridge initialization.
-- [ ] Review and PR; merge only after required review and public checks.
+- [x] Draft PR #1 and required code review; three findings corrected and re-reviewed at 9caa434 with no new blockers. Keep draft for real-game acceptance below.
 - [ ] Real game apply/restore after clean migration from tiny (existing backup currently blocks writes intentionally).
 - [ ] User confirms stable play without PoEformance after `0xc0000005` crash; cause is unproven.
 - [ ] Controlled monitor/flask tests after baseline stability. No automatic re-enabling.
