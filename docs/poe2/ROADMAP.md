@@ -25,7 +25,7 @@ Goal: one Redux-inspired application for tiny-compatible patch options, PoeRedux
 - [x] Verify main-window controls in package 0.45.13.12 and preserve the existing local profile/data hashes.
 - [x] Translate all PoEformance configuration subtabs and rename the main route to Automation; DOM assertions cover static and dynamically rendered labels.
 - [ ] Complete portable migration: current app and Desktop shortcut are in `B:\Mods\POE2\dist\portable`; 5,057 app files and 270 state files were SHA-256 verified. The original AppData copies remain because this session has read-only ACLs; remove them later from Windows after confirming the portable launcher works.
-- [ ] Open a draft PR containing the pending patch-recovery, window-controls, localization and portable-storage changes; keep it open because the mandatory independent reviewer is unavailable in this session.
+- [x] Open draft PR #2 to `development` with patch-recovery, window-controls, localization and portable-storage changes. Keep open until independent review and remaining runtime checks; this session did not merge it.
 - [ ] Perform the in-game visual check after the user signs into Steam; keep AutoPilot and AutoFlask off.
 - [ ] User confirms stable play without PoEformance after `0xc0000005` crash; cause is unproven.
 - [ ] Controlled monitor/flask tests after baseline stability. No automatic re-enabling.

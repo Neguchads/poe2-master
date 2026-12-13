@@ -12,7 +12,9 @@ The old app folder `C:\Users\Desktop\AppData\Local\Programs\PoE2Master\0.45.13.5
 
 `scripts/verify-launcher.ps1` passed: 44 PoeRedux tests, 19 backend tests, 3 binding regressions, 8 automation-safety cases, 22 UI tests, bridge/window AHK checks, and `git diff --check`. `scripts/build-launcher.ps1 -Package` produced 0.45.13.13; `scripts/sync-portable.ps1` synchronized it and reset the Desktop shortcut. Verification details: `logs/verification/2026-12-13-portable-ptbr/verification.md`.
 
-Pending: finish a concise final diff review, run staged secret scan if Gitleaks is available, commit and push this branch, then create a **draft PR to `development`**. Do not merge: project policy requires an independent subagent review, and higher-priority session instructions prohibit spawning agents. Keep PR open. Recheck source AppData paths in final wording and leave them marked as pending cleanup. First command: `git status --short --branch` in the feature worktree.
+PR #2 is open as a draft: `https://github.com/Neguchads/poe2-master/pull/2`, head `47b371d` on `feature/portable-ptbr-panel`, base `development` at `6133982`. Stage-only common-secret-pattern scan found no matches; Gitleaks is not installed. PR is attached to this chat. Do not merge: project policy requires an independent review, and higher-priority session instructions prohibit spawning agents. The independent review and final visual page check remain pending. The PR body records exact test counts, migration limits and no-game-write status.
+
+First continuation command: `git status --short --branch` in the feature worktree; then continue with a non-destructive visual review when the user is not interacting, and request independent review through the repository's normal reviewer flow before any merge. Old AppData source copies remain pending manual cleanup due this session's read-only ACL.
 
 ## Main launcher drag and maximize controls
 
