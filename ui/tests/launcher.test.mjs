@@ -33,9 +33,12 @@ test('all options start disabled and navigation never applies patches',()=>{
   assert.equal(d.querySelectorAll('.master-card input:checked').length,0);
   assert.equal(d.querySelectorAll('.master-card').length,catalog.patches.length);
   assert.equal(d.getElementById('master-apply').textContent,'Aplicar 0 patches');
+  assert.equal(d.getElementById('master-advanced').textContent,'Painel do jogo');
+  assert.equal(d.querySelector('.master-brand img').getAttribute('src'),'master-icon.svg');
   d.getElementById('master-advanced').click();
   d.getElementById('master-return').click();
   assert.equal(requests.filter(r=>r.command==='apply'||r.method==='MasterEnableMonitor').length,0);
+  assert.equal(requests.filter(r=>r.method==='StartGame'||r.method==='OpenUrl').length,0);
 });
 
 test('camera selection produces typed settings only on Apply',()=>{

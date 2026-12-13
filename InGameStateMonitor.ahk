@@ -50,7 +50,7 @@ When you create new functions, always add a 2-3 line comment beforehand: what th
 When you create new variables, always name them meaningfully and follow the existing general style.
 */
 
-POEFORMANCE_VERSION := "0.45.13.6"
+POEFORMANCE_VERSION := "0.45.13.7"
 
 ; ── WebView2Loader.dll bundling (compiled .exe only) ──────────────────────
 ; Lib/WebView2.ahk loads WebView2Loader.dll via DllCall, with a fallback that
@@ -81,7 +81,7 @@ if A_IsCompiled
 }
 
 ; Tray icon
-try TraySetIcon(A_ScriptDir "\ui\tray.ico")
+try TraySetIcon(A_ScriptDir "\ui\master-icon.ico")
 
 ; ── One-time settings migration (PoE2GameHelper → PoEformance rebrand) ──
 ; The settings file was renamed gamehelper_config.ini → poeformance_config.ini.
@@ -454,7 +454,7 @@ OnExit((*) => StopLocalApiServer())
 ; Set window icon (title bar + taskbar) using LoadImage for reliable HICON
 try
 {
-    iconPath := A_ScriptDir "\ui\tray.ico"
+    iconPath := A_ScriptDir "\ui\master-icon.ico"
     hIconSm := DllCall("LoadImage", "Ptr", 0, "Str", iconPath, "UInt", 1, "Int", 16, "Int", 16, "UInt", 0x10, "Ptr")
     hIconBig := DllCall("LoadImage", "Ptr", 0, "Str", iconPath, "UInt", 1, "Int", 32, "Int", 32, "UInt", 0x10, "Ptr")
     if hIconSm
@@ -614,7 +614,7 @@ UpdateStatusBar()
     patch := GetLastKnownPoeVersion()
     now := FormatTime(A_Now, "HH:mm:ss")
 
-    leftText := "PoEformance v" POEFORMANCE_VERSION " for PoE2 v" (patch != "" ? patch : "—")
+    leftText := "PoE2 Master v" POEFORMANCE_VERSION " for PoE2 v" (patch != "" ? patch : "—")
     rightText := "Last Updated: " now
 
     ; Live perf for the status pill — only applied while the Shift+F3 benchmark is

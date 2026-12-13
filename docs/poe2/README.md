@@ -2,7 +2,7 @@
 
 Um app com tela principal inspirada no PoeRedux, opções adaptadas do tiny-poe2smoother e o painel do PoEformance na mesma janela. O motor PoeRedux.Core faz todas as gravações e restaurações; os três executáveis originais não são abertos em conjunto.
 
-**Todas as opções começam desabilitadas.** Carregar preset muda somente a seleção. Aplicar grava os arquivos com o jogo fechado. Ativar monitor inicia o PoEformance, com conexão ao jogo indicada separadamente e automações ainda desligadas. O botão PoEformance abre radar, alertas, loot e configurações na mesma janela; a barra superior retorna ao launcher.
+**Todas as opções começam desabilitadas.** Carregar preset muda somente a seleção. Aplicar grava os arquivos com o jogo fechado. Ativar monitor inicia a leitura, com conexão ao jogo indicada separadamente e automações ainda desligadas. Painel do jogo mostra radar, alertas, loot e configurações na mesma janela; Patches retorna à seleção de modificações. Nenhum outro aplicativo é aberto por essa navegação.
 
 Disponíveis: zoom 1,2–10x, revelação/cores do minimapa, ícones nativos por categoria, barras de vida, Atlas, cores dos modificadores, cadáveres, carregamento, efeitos, iluminação, áudio e descrições compactas em inglês. Os ajustes de renderização ficam experimentais por causa do cenário branco observado anteriormente.
 

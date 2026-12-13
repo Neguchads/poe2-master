@@ -18,7 +18,7 @@ Na migração de 13/12, as 69 cores foram preservadas. Três IDs existentes no a
 
 ## PoEformance
 
-Ativar monitor inicia a leitura na mesma janela; o estado conectado/desconectado fica no painel PoEformance. Na abertura padrão, as funções ficam desligadas até ativação individual em PoEformance → Config, Alerts, Loot e Hotkeys. No modo migrado, overlays, alertas e lucro respeitam o perfil importado. O monitor sempre mantém AutoPilot e poções desligados na ativação; os grupos de envio de teclas também são desabilitados.
+Ativar monitor inicia a leitura na mesma janela; o estado conectado/desconectado fica no Painel do jogo. Na abertura padrão, as funções ficam desligadas até ativação individual em Painel do jogo → Config, Alerts, Loot e Hotkeys. No modo migrado, overlays, alertas e lucro respeitam o perfil importado. O monitor sempre mantém AutoPilot e poções desligados na ativação; os grupos de envio de teclas também são desabilitados.
 
 - Alertas: categorias de chefes, raros, únicos, baús, NPCs e saídas, com banner, beep/arquivo, destaque, flash e log; dependem de detecção pelo cliente. Ative o controle mestre e só os canais desejados.
 - Coleta: filtros por raridade/moeda e comportamento do AutoPilot; automação começa desligada. Tamanho do inventário, alvo e projeção precisam ser conferidos em jogo antes de uso continuado.

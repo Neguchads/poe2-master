@@ -1,5 +1,9 @@
 # Handoff — 2026-12-13
 
+## Branding update — app 0.45.13.7
+
+User questioned the PoEformance-labelled navigation and requested a PoE-related icon. Renamed the same-window navigation to Painel do jogo, return to Patches, and replaced module names in the main caption with feature names. Original Atlas/skill-gem-inspired compass artwork is used by main header, panel logo, favicon, tray/window/taskbar and desktop shortcut. Credits/licenses retain upstream names. Icons have valid 16/32/48/64/128/256 PNG frames and a reproducible PowerShell generator; all 10 DOM tests pass including internal-navigation-only assertions. Installed assets/main script updated without touching migrated settings/game files. Native app process starts; current final screenshot check is blocked by node_repl's 'failed to write kernel assets ... os error 3' after reset/retry. Keep PR draft and record the limit. Prior native navigation behavior had already been verified; this change preserves its handler.
+
 ## Latest authorized work: full configuration migration
 
 User explicitly requested migration of all current configuration and a live test. Installed app updated to 0.45.13.6 in the existing 0.45.13.5-test folder. All source profile data remains local/ignored. Original preferences/backups are preserved in the game's docs/poe2/backups/migration-20261213-120200; tiny backup SHA256 was checked before restoring.

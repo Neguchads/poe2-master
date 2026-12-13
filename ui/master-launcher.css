@@ -17,6 +17,7 @@ body.master-home #master-return{display:none}
 #panel-launcher input[type=color]{padding:2px;width:48px;height:29px}
 #panel-launcher input[type=number]{width:92px}#panel-launcher input[type=text]{min-width:0}
 .master-top{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.master-brand{font-weight:650;font-size:16px;white-space:nowrap;margin-right:5px}
+.master-brand{display:flex;align-items:center;gap:8px}.master-brand img{width:32px;height:32px}
 #master-path{flex:1;min-width:200px;font-family:monospace!important;font-size:11px!important}
 .master-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.master-caption{color:#929eb1;font-size:11px}
 .master-workspace{display:grid;grid-template-columns:minmax(400px,1.8fr) minmax(280px,1fr);gap:18px;flex:1;min-height:0}
