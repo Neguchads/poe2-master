@@ -27,6 +27,8 @@ Não importar backups entre motores. Não executar dois gravadores ao mesmo temp
 
 `%LOCALAPPDATA%/poe2-master/installs/<identidade>/Backups` guarda originais e manifesto. `applied.json` registra a última operação concluída; `pending.json` indica interrupção e bloqueia outra aplicação até restaurar. Jobs JSON ficam em `%LOCALAPPDATA%/poe2-master/jobs` para diagnóstico. Preserve esse diretório até confirmar a restauração.
 
+Se a operação interrompeu sem criar backup, consulte Status para mostrar a recuperação. Primeiro verifique os arquivos pela Steam e confirme que voltaram ao original; depois marque essa confirmação e use Liberar após verificação. O launcher confere se o índice pode ser lido, arquiva o registro aplicado antigo e libera o marcador. Essa ação não restaura nem aplica patches e não substitui a verificação Steam. Se houver backup, use Restaurar original.
+
 ## Remover
 
 1. Feche o jogo.

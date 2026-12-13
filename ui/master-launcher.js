@@ -14,7 +14,8 @@
   panel.innerHTML=`<div class="master-top"><span class="master-brand">PoE2 Master</span><input id="master-path" aria-label="Índice do jogo" placeholder="Path of Exile 2 / Bundles2 / _.index.bin"><button id="master-browse">Selecionar</button><button id="master-check">Status</button><button id="master-advanced">PoEformance →</button><button id="master-close" title="Fechar">×</button></div>
     <div class="master-bar"><select id="master-preset" aria-label="Preset"><option value="none">Tudo desabilitado</option><option value="minimal">Mapa e interface</option><option value="clarity">Clareza · experimental</option><option value="balanced">Equilibrado · experimental</option><option value="performance">Desempenho · experimental</option></select><button id="master-load-preset">Selecionar preset</button><button id="master-load-applied">Carregar seleção aplicada</button><span class="master-caption">tiny + PoeRedux + PoEformance · um app</span></div>
     <div class="master-workspace"><div id="master-cards"></div><aside id="master-details"><h3>Escolha uma opção</h3><p>Todas começam desligadas. Selecione um cartão para ajustar seus detalhes.</p><p>Marcar opções não altera o jogo. Aplicar grava os patches selecionados e restaura os anteriormente aplicados que foram desmarcados.</p><p class="master-warning">Aguarde o teste de estabilidade antes de ativar automações de vida/mana.</p></aside></div>
-    <div class="master-bottom"><div id="master-status" role="status" aria-live="polite">Carregando catálogo. Nenhuma gravação iniciada.</div><button id="master-monitor">Conectar monitor</button><button id="master-restore">Restaurar original</button><button id="master-apply">Aplicar 0 patches</button><button id="master-launch">Abrir jogo</button></div>`;
+    <div id="master-recovery" hidden><label><input id="master-verified" type="checkbox"> Verifiquei os arquivos na Steam e confirmei os originais.</label> <button id="master-recover">Liberar após verificação</button><span class="master-warning"> Apenas libera o marcador; não restaura arquivos.</span></div>
+    <div class="master-bottom"><div id="master-status" role="status" aria-live="polite">Carregando catálogo. Nenhuma gravação iniciada.</div><button id="master-monitor">Ativar monitor</button><button id="master-restore">Restaurar original</button><button id="master-apply">Aplicar 0 patches</button><button id="master-launch">Abrir jogo</button></div>`;
   $('content').append(panel);
   panel.querySelector('.master-top').onmousedown=headerDragStart;
   panel.querySelector('.master-top').ondblclick=headerDblClick;
@@ -26,7 +27,7 @@
     if(state.busy)return;
     if(command!=='browse')busy(true);
     message(command==='catalog'?'Carregando opções…':'Executando '+command+'…');
-    ahkCall('MasterCommand',JSON.stringify({command,indexPath:$('master-path').value.trim(),patches:selection()}));
+    ahkCall('MasterCommand',JSON.stringify({command,indexPath:$('master-path').value.trim(),patches:selection(),verifiedOriginals:command==='recover'&&$('master-verified').checked}));
   }
   function field(view,parent,text,key,value,type='text',min,max,step){
     const label=el('label',text,parent),input=el('input','',label);input.type=type;input.value=value;input.dataset.setting=key;
@@ -102,15 +103,18 @@
     busy(false);if(!result.ok){message('Falha: '+(result.error||'sem resultado'));return;}
     if(result.selectedPath!==undefined){if(result.selectedPath){$('master-path').value=result.selectedPath;send('status');}else message('Seleção cancelada.');return;}
     if(result.patches){state.catalog=result.patches;state.loaded=true;render();message('Todas as opções desabilitadas. Nenhum patch aplicado por esta tela.');send('status');return;}
-    if(result.indexPath){$('master-path').value=result.indexPath;state.applied=result.applied;
+    if(result.indexPath){$('master-path').value=result.indexPath;state.applied=result.applied;$('master-recovery').hidden=!(result.interrupted&&!result.backupExists);$('master-verified').checked=false;
       message('Jogo '+(result.gameRunning?'aberto':'fechado')+' · Backup '+(result.backupExists?'disponível':'ausente')+(result.applied?'\nÚltima operação: '+result.applied.completedUtc:'\nNenhuma aplicação registrada.')+
         (result.migrationRequired?'\nMigração pendente: restaure os patches no tiny/PoeRedux antes de aplicar aqui.':'')+(result.interrupted?'\nOperação interrompida: restaure antes de aplicar.':''));return;}
+    if(result.command==='recover'){state.applied=null;$('master-recovery').hidden=true;message('Marcador liberado após sua confirmação dos originais. Esta ação não restaurou nem aplicou patches.');return;}
+    if(result.applied)state.applied=result.applied;
     message((result.command==='restore'?'Original restaurado.':'Aplicação concluída.')+'\nGravados: '+result.filesWritten+' · Restaurados: '+result.filesRestored+(result.notFound?.length?'\nNão validados: '+result.notFound.join(', '):'')+(result.notes?.length?'\n'+result.notes.join('\n'):''));
     if(result.command==='restore'){state.applied=null;render();}
   };
-  window.masterMonitorEnabled=()=>{state.monitor=true;$('master-monitor').textContent='Monitor conectado';message('Monitor ativado. Automações permanecem desligadas.');};
+  window.masterMonitorEnabled=()=>{state.monitor=true;$('master-monitor').textContent='Monitor ativado';message('Monitor ativado. A conexão ao jogo será indicada no painel PoEformance. Automações permanecem desligadas.');};
   $('master-advanced').onclick=()=>{document.body.classList.remove('master-home');switchCategory('game');};
   $('master-monitor').onclick=()=>{ahkCall('MasterEnableMonitor');};
+  $('master-recover').onclick=()=>{if(!$('master-verified').checked){message('Verifique os arquivos na Steam e confirme os originais antes de liberar.');return;}send('recover');};
   $('master-close').onclick=()=>ahkCall('WinClose');
   $('master-browse').onclick=()=>send('browse');$('master-check').onclick=()=>send('status');
   $('master-apply').onclick=()=>{if([...state.views.values()].some(v=>v.toggle.checked&&[...v.fields.values()].some(i=>!i.checkValidity()))){message('Confira os valores dos campos.');return;}send('apply');};

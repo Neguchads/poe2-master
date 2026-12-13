@@ -10,9 +10,10 @@ Goal: one Redux-inspired application for tiny-compatible patch options, PoeRedux
 - [x] Redux-inspired compact main screen, options/details, original restore, same-window PoEformance access.
 - [x] Default all options OFF; monitoring separately opt-in, automated flask presets OFF.
 - [x] Block automation on stale/disconnected/paused snapshots and unreadable flask data.
-- [x] 44 engine tests + 7 integration tests + 8 automation/API safety cases + 3 binding cases + async bridge contract + 6 DOM cases.
+- [x] 44 engine tests + 10 integration/recovery tests + 8 automation/API safety cases + 3 binding cases + async bridge contract + 9 DOM cases.
 - [x] Live WebView2 UI: catalog/status, all OFF, color editor and same-window PoEformance panels. No game attach or writes during validation.
 - [x] Package/build/install/removal instructions and reproducible verification script. Local test package installed separately with desktop shortcut.
+- [x] First review findings addressed: safe interrupted recovery, immediately loadable applied state, truthful monitor activation, startup bridge initialization.
 - [ ] Review and PR; merge only after required review and public checks.
 - [ ] Real game apply/restore after clean migration from tiny (existing backup currently blocks writes intentionally).
 - [ ] User confirms stable play without PoEformance after `0xc0000005` crash; cause is unproven.

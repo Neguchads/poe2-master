@@ -76,3 +76,30 @@ test('monitor starts only through its explicit button',()=>{
   const {d,requests}=setup();assert.equal(requests.filter(r=>r.method==='MasterEnableMonitor').length,0);
   d.getElementById('master-monitor').click();assert.equal(requests.filter(r=>r.method==='MasterEnableMonitor').length,1);
 });
+
+test('successful Apply immediately updates the explicitly loadable selection',()=>{
+  const {w,d,requests}=setup();d.querySelector('[data-patch="camera"] input').click();
+  d.querySelector('#master-details input[type="number"]').value='9';d.getElementById('master-apply').click();
+  const applied=requests.find(r=>r.command==='apply').patches;
+  w.masterReceive({ok:true,command:'apply',filesWritten:1,filesRestored:0,applied:{completedUtc:'today',patches:applied}});
+  d.querySelector('[data-patch="camera"] input').click();d.querySelector('#master-details input[type="number"]').value='2';
+  d.getElementById('master-load-applied').click();
+  assert.equal(d.querySelector('[data-patch="camera"] input').checked,true);
+  assert.equal(d.querySelector('#master-details input[type="number"]').value,'9');
+});
+
+test('interrupted operation without backup requires verified-original acknowledgement',()=>{
+  const {w,d,requests}=setup();w.masterReceive({ok:true,indexPath:'index',interrupted:true,backupExists:false});
+  assert.equal(d.getElementById('master-recovery').hidden,false);
+  d.getElementById('master-recover').click();assert.equal(requests.filter(r=>r.command==='recover').length,0);
+  d.getElementById('master-verified').click();d.getElementById('master-recover').click();
+  assert.equal(requests.find(r=>r.command==='recover').verifiedOriginals,true);
+  w.masterReceive({ok:true,command:'recover'});assert.equal(d.getElementById('master-recovery').hidden,true);
+  assert.match(d.getElementById('master-status').textContent,/não restaurou nem aplicou/);
+});
+
+test('monitor activation never claims a connected game',()=>{
+  const {w,d}=setup();w.masterMonitorEnabled();
+  assert.equal(d.getElementById('master-monitor').textContent,'Monitor ativado');
+  assert.doesNotMatch(d.getElementById('master-status').textContent,/Monitor conectado/);
+});

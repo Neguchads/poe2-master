@@ -475,6 +475,7 @@ try
 ; JS→AHK: page posts JSON {method, args} via window.chrome.webview.postMessage(...)
 ; AHK→JS: WebViewExec() calls ExecuteScriptAsync()
 ; NavigationCompleted fires when the page finishes loading → trigger initial data push.
+MasterInit() ; initialize job state before WebView callbacks can dispatch
 g_webGui.Control.WebMessageReceived(OnWebMessage)
 g_webGui.Control.NavigationCompleted(OnNavigationCompleted)
 
@@ -510,7 +511,6 @@ try
 }
 ; AutoFlask retired — replaced by the default "Flasks" hotkey presets (HotkeysSeedFlaskPresets).
 ; The TryAutoFlask* / ReadAutoFlaskSnapshot code is now dead and pending removal.
-MasterInit()
 if !g_launcherOnly
 {
     SetTimer(UpdateRadarFast, 50)

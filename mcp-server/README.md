@@ -22,7 +22,7 @@ only, event-driven so the radar hot path is never blocked).
 In the app: **Config → General → Integrations → "Local API (MCP backend)"** → on.
 The server binds `127.0.0.1:7777`. The toggle starts/stops the listener immediately.
 The unified `Launcher.cmd` entry point starts all features, including this API,
-disabled on each launch; **Conectar monitor** separately enables live game reads.
+disabled on each launch; **Ativar monitor** separately enables live game reads.
 The port can be changed in
 `poeformance_config.ini` under `[LocalApi] port=...`.
 

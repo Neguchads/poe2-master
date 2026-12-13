@@ -12,6 +12,52 @@ using Xunit;
 public class EngineTests
 {
     [Fact]
+    public void IndexOpenFailureDoesNotStrandPendingMarker()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "poe2-marker-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        var index = Path.Combine(root, "_.index.bin");
+        var pending = Path.Combine(root, "pending.json");
+        File.WriteAllBytes(index, new byte[16]);
+        bool writerEntered = false;
+        Assert.ThrowsAny<Exception>(() => Engine.WithIndexMarker(index, pending, new Request("apply", index, []), _ =>
+        {
+            writerEntered = true;
+            throw new InvalidOperationException("Writer must not run on unreadable index.");
+        }));
+        Assert.False(writerEntered);
+        Assert.False(File.Exists(pending));
+    }
+
+    [Fact]
+    public void RecoveryKeepsMarkerWithoutAcknowledgementOrOnValidationFailure()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "poe2-recovery-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        var pending = Path.Combine(root, "pending.json"); var state = Path.Combine(root, "applied.json");
+        File.WriteAllText(pending, "{}");
+        bool validated = false;
+        Assert.Throws<InvalidOperationException>(() => Engine.RecoverInterrupted(pending,state,false,false,()=>validated=true));
+        Assert.Throws<InvalidOperationException>(() => Engine.RecoverInterrupted(pending,state,true,true,()=>validated=true));
+        Assert.False(validated); Assert.True(File.Exists(pending));
+        Assert.Throws<InvalidDataException>(() => Engine.RecoverInterrupted(pending,state,true,false,()=>throw new InvalidDataException("unreadable")));
+        Assert.True(File.Exists(pending));
+    }
+
+    [Fact]
+    public void RecoveryAfterVerifiedOriginalsClearsMarkerAndArchivesStaleState()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "poe2-recovery-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        var pending = Path.Combine(root, "pending.json"); var state = Path.Combine(root, "applied.json");
+        File.WriteAllText(pending, "{}"); File.WriteAllText(state, "old-state");
+        bool validated = false;
+        Engine.RecoverInterrupted(pending,state,true,false,()=>{Assert.True(File.Exists(pending));validated=true;});
+        Assert.True(validated); Assert.False(File.Exists(pending)); Assert.False(File.Exists(state));
+        Assert.Equal("old-state", File.ReadAllText(Assert.Single(Directory.GetFiles(root, "applied.json.recovered-*"))));
+    }
+
+    [Fact]
     public void CatalogRoundTripsAcrossJsonContract()
     {
         var response = JsonSerializer.SerializeToNode(Engine.Execute(new Request()), Engine.Json)!;

@@ -9,7 +9,7 @@ using PoeRedux.Services;
 
 namespace Poe2Master;
 
-public sealed record Request(string Command = "catalog", string IndexPath = "", Selection[]? Patches = null);
+public sealed record Request(string Command = "catalog", string IndexPath = "", Selection[]? Patches = null, bool VerifiedOriginals = false);
 public sealed record Selection(string Id, JsonObject? Settings = null, Dictionary<string, string>? Icons = null);
 
 /// <summary>One writer and one backup namespace per install. No patch is enabled implicitly.</summary>
@@ -87,6 +87,27 @@ public static class Engine
         return null;
     }
 
+    // An unreadable index cannot have started patching. Create the interruption
+    // marker only after a successful open/parse, before invoking the writer.
+    public static PatchResult WithIndexMarker(string index, string pending, Request request, Func<LibBundle3.Index, PatchResult> action) =>
+        GameIndex.Use(index, true, i =>
+        {
+            File.WriteAllText(pending, JsonSerializer.Serialize(request, Json));
+            return action(i);
+        });
+
+    // Recovery without a backup cannot restore anything. Require an explicit
+    // original-file verification acknowledgement and validate before clearing.
+    public static void RecoverInterrupted(string pending, string state, bool verifiedOriginals, bool hasBackup, Action validate)
+    {
+        if (!File.Exists(pending)) throw new InvalidOperationException("No interrupted operation found.");
+        if (hasBackup) throw new InvalidOperationException("A backup exists. Use Restore original instead.");
+        if (!verifiedOriginals) throw new InvalidOperationException("Verify the game files in Steam first, then acknowledge verified originals.");
+        validate();
+        if (File.Exists(state)) File.Move(state, state + ".recovered-" + Guid.NewGuid().ToString("N"));
+        File.Delete(pending);
+    }
+
     // Catalog is read-only and independent of a running game. Mutations acquire an
     // OS file lock before opening the backup store or index.
     public static object Execute(Request request)
@@ -102,7 +123,7 @@ public static class Engine
                 settings = (p as IPatchSettings)?.SaveSettings(),
                 experimental = new[] { "environment", "light", "shadow", "post-process", "particles", "effects", "mtx", "black-screen", "camera" }.Contains(p.Id)
             }) };
-        if (request.Command is not ("status" or "apply" or "restore")) throw new InvalidDataException("Unknown command.");
+        if (request.Command is not ("status" or "apply" or "restore" or "recover")) throw new InvalidDataException("Unknown command.");
         var index = ValidateIndex(request.IndexPath);
         var directory = Path.Combine(StateRoot, InstallId(index));
         Directory.CreateDirectory(directory);
@@ -114,17 +135,22 @@ public static class Engine
                 migrationRequired = ExternalBackupConflict(), interrupted = File.Exists(Path.Combine(directory, "pending.json")),
                 backupExists = BackupStore.HasBackup(PoeGame.PoE2), applied = File.Exists(state) ? JsonNode.Parse(File.ReadAllText(state)) : null };
         if (GameRunning()) throw new InvalidOperationException("Close Path of Exile before applying or restoring patches.");
+        var pending = Path.Combine(directory, "pending.json");
+        if (request.Command == "recover")
+        {
+            RecoverInterrupted(pending, state, request.VerifiedOriginals, BackupStore.HasBackup(PoeGame.PoE2), () =>
+                GameIndex.Use(index, true, i => i.Files.Count > 0 ? true : throw new InvalidDataException("Game index is empty.")));
+            return new { ok = true, command = "recover", message = "Interrupted marker cleared after acknowledged Steam verification. No game files were restored or patched by this action." };
+        }
         if (request.Command == "apply" && ExternalBackupConflict() is { } conflict) throw new InvalidOperationException(conflict);
         var patches = request.Command == "restore" ? [] : Select(request.Patches ?? throw new InvalidDataException("Missing patches."));
         // A pending marker survives crashes: recovery requires restore/Steam verification,
         // and an unverified partial apply is never presented as successful.
-        var pending = Path.Combine(directory, "pending.json");
         if (File.Exists(pending) && request.Command != "restore")
             throw new InvalidOperationException("An earlier operation was interrupted. Restore first; if restoration fails, verify the game in Steam.");
         if (request.Command == "restore" && !BackupStore.HasBackup(PoeGame.PoE2))
             throw new InvalidOperationException("No unified backup found. Restore with the original tool or verify game files in Steam.");
-        File.WriteAllText(pending, JsonSerializer.Serialize(request, Json));
-        var result = GameIndex.Use(index, true, i => request.Command == "restore"
+        var result = WithIndexMarker(index, pending, request, i => request.Command == "restore"
             ? PatchRunner.Restore(i, PoeGame.PoE2) : PatchRunner.Run(i, patches, PoeGame.PoE2));
         var summary = new { ok = true, command = request.Command, result.FilesChecked, result.FilesWritten, result.FilesRestored,
             result.FilesBackedUp, result.FilesReplacedByGame, notFound = result.PatchesThatFoundNothing.Select(p => p.Id).ToArray(),
@@ -133,6 +159,8 @@ public static class Engine
         File.WriteAllText(state + ".tmp", JsonSerializer.Serialize(record, Json));
         File.Move(state + ".tmp", state, true);
         File.Delete(pending);
-        return summary;
+        var response = JsonSerializer.SerializeToNode(summary, Json)!.AsObject();
+        response["applied"] = JsonSerializer.SerializeToNode(record, Json);
+        return response;
     }
 }

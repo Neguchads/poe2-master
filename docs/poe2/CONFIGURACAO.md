@@ -10,7 +10,7 @@ Os presets Clareza/Equilibrado/Desempenho são adaptações, não equivalência 
 
 ## PoEformance
 
-Conectar monitor inicia a leitura na mesma janela. As funções continuam desligadas até ativação individual em PoEformance → Config, Alerts, Loot e Hotkeys. O monitor não ativa AutoPilot, combate, exploração, coleta ou poções sozinho.
+Ativar monitor inicia a leitura na mesma janela; o estado conectado/desconectado fica no painel PoEformance. As funções continuam desligadas até ativação individual em PoEformance → Config, Alerts, Loot e Hotkeys. O monitor não ativa AutoPilot, combate, exploração, coleta ou poções sozinho.
 
 - Alertas: categorias de chefes, raros, únicos, baús, NPCs e saídas, com banner, beep/arquivo, destaque, flash e log; dependem de detecção pelo cliente. Ative o controle mestre e só os canais desejados.
 - Coleta: filtros por raridade/moeda e comportamento do AutoPilot; automação começa desligada. Tamanho do inventário, alvo e projeção precisam ser conferidos em jogo antes de uso continuado.

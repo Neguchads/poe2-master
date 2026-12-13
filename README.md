@@ -16,7 +16,7 @@
 
 ## Unified launcher (development branch)
 
-`Launcher.cmd` opens a compact Redux-inspired workspace containing tiny-compatible options, PoeRedux patches and the existing PoEformance panels in one window. Every patch and live feature starts OFF; game attachment is explicit through **Conectar monitor**. Applying/restoring requires a closed game and a clean migration from other patch writers.
+`Launcher.cmd` opens a compact Redux-inspired workspace containing tiny-compatible options, PoeRedux patches and the existing PoEformance panels in one window. Every patch and live feature starts OFF; monitoring is explicit through **Ativar monitor**, and connection is reported separately in PoEformance. Applying/restoring requires a closed game and a clean migration from other patch writers.
 
 The backend is a separate .NET 10 executable with one per-install backup store. It provides camera zoom 1.2–10x, corpse/loading removal, native monster icons, map/interface/scene controls and adapted tiny audio/compact-text options. The AHK host remains MIT; the backend links AGPL dependencies. See [third-party notices](THIRD-PARTY-NOTICES.md), [build/install/removal](docs/poe2/INSTALAR-REMOVER.md), [configuration](docs/poe2/CONFIGURACAO.md) and [acceptance status](docs/poe2/ROADMAP.md).
 
