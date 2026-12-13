@@ -28,9 +28,12 @@ try {
     Invoke-AhkCheck 'ahk/AutomationSafetyTests.ahk'
     & $Node --check ui/master-launcher.js
     if($LASTEXITCODE -ne 0){throw 'UI syntax failed.'}
+    & $Node --check ui/pt-br-secondary-menu.js
+    if($LASTEXITCODE -ne 0){throw 'Secondary panel localization syntax failed.'}
     # Publish the exact backend whose catalog the DOM suite consumes.
     & $PSScriptRoot/build-launcher.ps1 -Dotnet $Dotnet -OodlePath $OodlePath
     Invoke-AhkCheck 'ahk/MasterBridgeTests.ahk'
+    Invoke-AhkCheck 'ahk/PanelWindowTests.ahk'
     Push-Location ui
     try {
         & $Npm ci --ignore-scripts --no-audit --no-fund

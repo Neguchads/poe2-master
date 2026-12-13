@@ -35,7 +35,7 @@ public class BackupFlowTests
     }
 
     [Fact]
-    public void ApplyThenRestore_GivesBackEveryOriginalByte()
+    public void ApplyThenRestore_GivesBackEveryOriginalByte_AndKeepsRecoveryBackup()
     {
         var original = Files();
         using var game = new SyntheticGame(original);
@@ -48,7 +48,8 @@ public class BackupFlowTests
         var restored = Restore(game);
         Assert.Equal(4, restored.FilesRestored);
         Assert.Equal(original, game.ReadAll());
-        Assert.False(BackupStore.HasBackup(Game));
+        Assert.True(BackupStore.HasBackup(Game));
+        Assert.NotEmpty(BackupStore.GetArchives(Game));
     }
 
     [Fact]

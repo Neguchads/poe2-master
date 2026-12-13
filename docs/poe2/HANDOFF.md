@@ -1,5 +1,51 @@
 # Handoff — 2026-12-13
 
+## Portable migration, PT-BR secondary menu and PR preparation — latest
+
+Current branch in the attached feature worktree: `feature/portable-ptbr-panel`, based on `development` at `6133982`. The repo root `B:\Mods\POE2` was kept untouched; edits are isolated in `C:\Users\Desktop\.codex\worktrees\portable-ptbr\poe2-master`.
+
+Portable app is installed at `B:\Mods\POE2\dist\portable`; Desktop shortcut `C:\Users\Desktop\Desktop\PoE2 Master - teste.lnk` targets its `Launcher.cmd`. Copied the full prior install (5,057 files / 464.8 MiB) and checked every SHA-256 before syncing the new 0.45.13.13 package over it. Migrated `%LOCALAPPDATA%\poe2-master` into `dist\portable\state` (270 files / 805.3 MiB) and verified every hash; the old `retry-apply-1922cc426c3c4f4997aa76cc2454573b` marker is preserved so the app remains fail-closed. User configs, profiles, logs, backup archives, loot price table, WAV and upstream cache came along in the old-install transfer. WebView2 persistent data is explicitly set to `state\webview2`.
+
+The portable launcher was opened from `B:`. A screenshot showed the updated main window, **Automation** route, translated main control labels, all patch cards OFF and the Logs area. No patch, monitor, game launch or game-file write was issued. The app reports “Executando status...” at capture time; live game connection was not established. Computer-use detected manual input before the secondary Configurações page could be opened, so full visual confirmation of that page is still pending. DOM coverage passed for translated navigation, AutoPilot labels and dynamic Loot label; source helper covers the remaining tabs/sections.
+
+The old app folder `C:\Users\Desktop\AppData\Local\Programs\PoE2Master\0.45.13.5-test` and state folder `C:\Users\Desktop\AppData\Local\poe2-master` remain because the execution identity has read-only ACLs there and this session's approval policy forbids requesting elevation. They were copied and hash-verified; do not delete them from this session. User can remove these two old app-owned folders in Explorer after accepting the portable copy. Do not remove unrelated tiny/Poeformance installations. The portable copy retains all data independently.
+
+`scripts/verify-launcher.ps1` passed: 44 PoeRedux tests, 19 backend tests, 3 binding regressions, 8 automation-safety cases, 22 UI tests, bridge/window AHK checks, and `git diff --check`. `scripts/build-launcher.ps1 -Package` produced 0.45.13.13; `scripts/sync-portable.ps1` synchronized it and reset the Desktop shortcut. Verification details: `logs/verification/2026-12-13-portable-ptbr/verification.md`.
+
+Pending: finish a concise final diff review, run staged secret scan if Gitleaks is available, commit and push this branch, then create a **draft PR to `development`**. Do not merge: project policy requires an independent subagent review, and higher-priority session instructions prohibit spawning agents. Keep PR open. Recheck source AppData paths in final wording and leave them marked as pending cleanup. First command: `git status --short --branch` in the feature worktree.
+
+## Main launcher drag and maximize controls
+
+The launcher title/brand is an explicit drag handle with a tooltip; double-clicking it also maximizes/restores. Added a visible maximize/restore square button beside Minimize, using the existing `WinMaximize` bridge action and reflecting the current window state. Synced `ui/index.html`, `ui/master-launcher.js`, and `ui/master-launcher.css` into the test app with SHA-256 matches; prior UI files are backed up under `backups/ui-before-drag-maximize-*`. `node --check` and `git diff --check` passed. Test app is open; PoE2 remains closed. No interaction-level drag/maximize verification was performed.
+
+## Progress file replacement race — fixed; selected patches applied
+
+The user's apply attempt failed because `OperationJournal.WriteProgress` atomically replaced `progress.json` while the AHK poller had that file open. Windows returned access denied from `File.Move` during `PatchRunner.ReadAndDecide`, before bundle writes. `WriteProgress` now retries transient `IOException`/`UnauthorizedAccessException` while the destination exists, for up to one second. Added a regression test that holds the progress file open for 100 ms; backend integration tests passed 18/18. After clearing the interrupted marker, the exact 12-patch request from the user's failed apply was reapplied successfully: 387,062 files written, no not-found patches, no pending marker. Final read-only status confirms backup available, 12 patches recorded, and game closed. The user-selected `black-screen` patch is included and intentionally hides scenery. PoE2 Master is open in launcher-only mode; click “Carregar seleção aplicada” to show the applied cards. SDK 10.0.405 remains local at `C:/Users/Desktop/.codex/tools/dotnet10`; .NET 8 untouched. The previous backend is preserved in the test app's `backups/` directory.
+
+## Main Patches window controls — app 0.45.13.12
+
+The user clarified that Minimize, Bandeja (tray), Configurações and Fechar must all be available on the first Patches screen. Added labeled Minimize and Bandeja buttons plus a Configurações route to the main header. The existing × close button remains visible and now has an explicit accessible label. Window controls remain enabled while a patch operation is busy. Configurações switches into the existing themed config panel; the return-to-Patches route remains available.
+
+Validation: `scripts/verify-launcher.ps1` passed (44 engine, 16 integration, 3 binding, 8 automation safety, startup/async bridge checks, MasterBridgeTests, PanelWindowTests, 21 UI tests and whitespace). The UI suite was rerun after adding explicit coverage for the initial-screen close button and all 21 tests passed. Runtime app 0.45.13.12 was opened from the local test installation. Its accessibility tree exposed Minimizar, Bandeja, Configurações and Fechar on the Patches screen; clicking Configurações switched to the existing graphite/blue settings view, whose screenshot showed the return route. AHK tests verified taskbar minimize and tray hide/restore. No live minimization/tray click was performed after manual input was detected. The game was not running and no game patch operation was started.
+
+The package was built at `dist/PoE2-Master-20261213-172750` and synced into `C:/Users/Desktop/AppData/Local/Programs/PoE2Master/0.45.13.5-test`. SHA-256 matched for 533 protected local files across data, profiles, logs, sounds, upstream cache, backups and personal INI/MCP files. The app is currently open; the next live test can be done from this window. Branch `development`, base HEAD `6133982`; changes remain uncommitted. AutoPilot/AutoFlask were not activated. Verification record: `logs/verification/2026-12-13-main-window-controls/verification.md`.
+
+Pending separate acceptance: user should sign into Steam manually and enter a town/hideout for the in-game overlay test. Keep AutoPilot and AutoFlask off.
+
+## Panel window controls and live-test setup — app 0.45.13.10
+
+The development worktree is B:/Mods/POE2 on branch development at 6133982 before these local edits. Root status was clean before the task. The user reported the game panel staying above other windows, a non-working minimize button, no tray minimize, and unclear Settings access.
+
+Root causes confirmed in source/runtime: the saved General/alwaysOnTop value was 1; the AHK WinMinimize dispatch used g_webGui without declaring it global, so the existing UI control could not reach the window; no hide-to-tray control/menu existed. The migrated profile already had Radar/poeOnly=1.
+
+Changed app version to 0.45.13.10. The panel now starts without forced topmost and defaults to not always-on-top; game overlays default to PoE-only. The custom panel has distinct taskbar-minimize and tray-hide buttons; the tray menu restores the panel on its default Open action and provides Settings and Exit. The Config category is labeled Configurações. The bridge now resolves the main GUI global. AutoPilot and AutoFlask remain disabled.
+
+Validation: scripts/verify-launcher.ps1 passed on .NET 10 with 44 engine, 16 integration, 3 binding, 8 automation-safety, 19 UI tests, MasterBridgeTests, the new PanelWindowTests, and whitespace checks. The new AHK test exercises minimize dispatch, tray hide/restore helpers, and settings routing. The app was packaged to dist/PoE2-Master-20261213-153401 and synced into the existing local test installation. All 20 captured config/profile hashes matched after sync. The one intentional preference change was General/alwaysOnTop=0; the previous INI is backed up as poeformance_config.ini.before-window-controls-20261213-153517.bak. AutoFlask=0, AutoPilot=0 and Radar/poeOnly=1 remain in the active profile.
+
+Runtime check: installed app 0.45.13.10 is responsive; WS_EX_TOPMOST is false and the loopback API listens on 127.0.0.1:7777. The API returns AutoFlask=0 and AutoPilot=0. PoE2 was not running, so game connection was 0 and overlay visibility in a real zone remains unverified. Do not activate input automation.
+
+Pending live acceptance: user needs to sign in to Steam manually, open a character in a town/hideout, and reply pronto. Then query game_state/entities and verify overlays while the game is foreground and hidden after alt-tab. If monitor remains disconnected, ask the user to activate the explicit monitor button in PoE2 Master. Keep AutoFlask and AutoPilot off. Verification record: logs/verification/2026-12-13-panel-window-controls/verification.md.
+
 ## Review corrections for development merge — app 0.45.13.9
 
 PR #1 now targets the newly created `development` branch, initially at the same base commit as `master` (`86d14aa`). Independent review found five P2 issues plus one related fallback edge case; all six are fixed. Apply now locks controls while running and records the exact submitted selection as baseline, persisted `notFound` modules stay yellow after migrated resume/load, startup log discovery enumerates job directories, restore failures report only modules actually recorded as applied, missing backend results mark apply/restore modules unconfirmed, and non-patch request failures do not change module states. Regression cases cover each UI/backend path and AHK restart log lookup.

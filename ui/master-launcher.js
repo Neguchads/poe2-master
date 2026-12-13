@@ -11,7 +11,7 @@
   $('cat-bar-left').prepend(nav);tabCategory.launcher='launcher';lastTabPerCategory.launcher='launcher';
   const back=document.createElement('button');back.id='master-return';back.textContent='← Patches · PoE2 Master';back.onclick=home;document.body.insertBefore(back,$('topbar'));
   const panel=document.createElement('div');panel.id='panel-launcher';panel.className='tab-panel';
-  panel.innerHTML=`<div class="master-top"><span class="master-brand"><img src="master-icon.svg" alt="">PoE2 Master</span><input id="master-path" aria-label="Índice do jogo" placeholder="Path of Exile 2 / Bundles2 / _.index.bin"><button id="master-browse">Selecionar</button><button id="master-check">Status</button><button id="master-advanced" title="Radar, alertas e lucro nesta mesma janela">Painel do jogo</button><button id="master-close" title="Fechar">×</button></div>
+  panel.innerHTML=`<div class="master-top"><span class="master-brand master-drag-handle" title="Arraste para mover; dê duplo clique para maximizar"><img src="master-icon.svg" alt="">PoE2 Master</span><input id="master-path" aria-label="Índice do jogo" placeholder="Path of Exile 2 / Bundles2 / _.index.bin"><button id="master-browse">Selecionar</button><button id="master-check">Status</button><button id="master-advanced" title="Radar, alertas e lucro nesta mesma janela">Automation</button><div class="master-window-actions" aria-label="Controles da janela"><button id="master-minimize" title="Minimizar para a barra de tarefas" aria-label="Minimizar para a barra de tarefas"><span aria-hidden="true">−</span> Minimizar</button><button id="master-maximize" title="Maximizar janela" aria-label="Maximizar janela"><span aria-hidden="true">□</span></button><button id="master-tray" title="Ocultar na bandeja do sistema" aria-label="Ocultar na bandeja do sistema"><span aria-hidden="true">▾</span> Bandeja</button><button id="master-settings" title="Abrir configurações" aria-label="Abrir configurações"><span aria-hidden="true">⚙</span> Configurações</button></div><button id="master-close" title="Fechar" aria-label="Fechar">×</button></div>
     <div class="master-bar"><select id="master-preset" aria-label="Preset"><option value="none">Tudo desabilitado</option><option value="minimal">Mapa e interface</option><option value="clarity">Clareza · experimental</option><option value="balanced">Equilibrado · experimental</option><option value="performance">Desempenho · experimental</option></select><button id="master-load-preset">Selecionar preset</button><button id="master-load-applied">Carregar seleção aplicada</button><button id="master-load-migrated" hidden>Perfil migrado completo</button><span class="master-caption">Mapa · desempenho · radar · alertas</span></div>
     <div class="master-workspace"><div id="master-cards"></div><aside id="master-details"><h3>Escolha uma opção</h3><p>Todas começam desligadas. Selecione um cartão para ajustar seus detalhes.</p><p>Marcar opções não altera o jogo. Aplicar grava os patches selecionados e restaura os anteriormente aplicados que foram desmarcados.</p><p class="master-warning">Aguarde o teste de estabilidade antes de ativar automações de vida/mana.</p></aside></div>
     <div id="master-recovery" hidden><label><input id="master-verified" type="checkbox"> Verifiquei os arquivos na Steam e confirmei os originais.</label> <button id="master-recover">Liberar após verificação</button><span class="master-warning"> Apenas libera o marcador; não restaura arquivos.</span></div>
@@ -23,7 +23,7 @@
   panel.querySelector('.master-top').ondblclick=headerDblClick;
   function el(tag,text,parent){const n=document.createElement(tag);if(text)n.textContent=text;if(parent)parent.append(n);return n;}
   function message(text){$('master-status').textContent=text;}
-  function busy(value){state.busy=value;panel.querySelectorAll('button').forEach(b=>b.disabled=value&&!['master-logs','master-logs-close'].includes(b.id));panel.querySelectorAll('input,select,textarea').forEach(control=>control.disabled=value);}
+  function busy(value){state.busy=value;panel.querySelectorAll('button').forEach(b=>b.disabled=value&&!['master-logs','master-logs-close','master-minimize','master-maximize','master-tray','master-settings','master-close'].includes(b.id));panel.querySelectorAll('input,select,textarea').forEach(control=>control.disabled=value);}
   function home(){document.body.classList.remove('master-game-theme');document.body.classList.add('master-home');switchCategory('launcher');if(!state.loaded&&!state.busy)send('catalog');}
   function send(command){
     if(state.busy)return;
@@ -70,6 +70,23 @@
       const outcome=state.outcomes.get(id);const detail=outcome?.message||({clean:'Sem alterações desde a última aplicação.',dirty:'Configuração alterada; ainda não aplicada.',applied:'Patch aplicado com sucesso.',failure:'A aplicação falhou neste módulo.',warning:'O patch não encontrou uma correspondência no jogo.',aborted:'O resultado deste módulo não foi confirmado.',running:'O módulo está sendo processado.'}[status]);
       chip.title=detail;chip.setAttribute('aria-label',names[id]+': '+detail);v.toggle.setAttribute('aria-label',names[id]+'. '+statusText[status].replace(/^\S+\s/,''));
     }
+    updateActionStates();
+  }
+  function updateActionStates(){
+    const actionIds=['master-apply','master-restore'];
+    let aggregate='clean';
+    if(state.busy&&['apply','restore'].includes(state.pendingCommand))aggregate='running';
+    else{
+      const statuses=[...state.views].map(([id,v])=>moduleState(id,currentById().get(id)));
+      if(statuses.some(s=>['failure','warning','aborted'].includes(s)))aggregate='failure';
+      else if(statuses.includes('dirty'))aggregate='dirty';
+      else if(statuses.includes('applied')||confirmedAppliedIds(state.applied).length>0)aggregate='applied';
+    }
+    const descriptions={clean:'Sem alterações',dirty:'Há alterações não aplicadas',applied:'Alterações aplicadas com sucesso',failure:'A operação falhou ou precisa de confirmação',running:'Operação em andamento'};
+    for(const id of actionIds){const button=$(id);button.dataset.state=aggregate;button.title=descriptions[aggregate];button.setAttribute('aria-label',button.textContent+'. '+descriptions[aggregate]);}
+    const monitor=$('master-monitor');const monitorState=state.monitor?'applied':'clean';monitor.dataset.state=monitorState;
+    monitor.title=state.monitor?'Monitor ativado':'Monitor desativado';monitor.setAttribute('aria-label',monitor.textContent+'. '+monitor.title);
+    const launch=$('master-launch');launch.dataset.state='clean';launch.title='Abrir Path of Exile 2';
   }
   function count(){const amount=[...state.views.values()].filter(v=>v.toggle.checked).length;$('master-apply').textContent='Aplicar '+amount+' patches';refreshStatuses();}
   function renderOperation(result){
@@ -173,8 +190,13 @@
   };
   window.masterProgress=progress=>{if(!progress)return;renderOperation(progress);};
   window.masterLogsReceive=result=>{const dialog=$('master-logs-dialog'),raw=String(result?.logs||result?.error||'Nenhum log disponível.');const readable=raw.split(/\r?\n/).filter(Boolean).map(line=>{try{const event=JSON.parse(line);const time=event.atUtc?new Date(event.atUtc).toLocaleTimeString():'—';return `${time} [${String(event.level||'info').toUpperCase()}]${event.moduleId?' ['+(names[event.moduleId]||event.moduleId)+']':''} ${event.message||''}`;}catch{return line;}}).join('\n');$('master-log-content').textContent=readable;if(typeof dialog.showModal==='function'&&!dialog.open)dialog.showModal();else dialog.setAttribute('open','');};
-  window.masterMonitorEnabled=()=>{state.monitor=true;$('master-monitor').textContent='Monitor ativado';message('Monitor ativado. A conexão será indicada no Painel do jogo. Automações permanecem desligadas.');};
-  $('master-advanced').onclick=()=>{document.body.classList.remove('master-home');document.body.classList.add('master-game-theme');switchCategory('game');};
+  window.masterMonitorEnabled=()=>{state.monitor=true;$('master-monitor').textContent='Monitor ativado';updateActionStates();message('Monitor ativado. A conexão será indicada no Painel do jogo. Automações permanecem desligadas.');};
+  function openGamePanel(category){document.body.classList.remove('master-home');document.body.classList.add('master-game-theme');switchCategory(category);}
+  $('master-advanced').onclick=()=>openGamePanel('game');
+  $('master-settings').onclick=()=>openGamePanel('config');
+  $('master-minimize').onclick=()=>ahkCall('WinMinimize');
+  $('master-maximize').onclick=()=>ahkCall('WinMaximize');
+  $('master-tray').onclick=()=>ahkCall('WinHideToTray');
   $('master-monitor').onclick=()=>{ahkCall('MasterEnableMonitor');};
   $('master-recover').onclick=()=>{if(!$('master-verified').checked){message('Verifique os arquivos na Steam e confirme os originais antes de liberar.');return;}send('recover');};
   $('master-close').onclick=()=>ahkCall('WinClose');

@@ -12,6 +12,13 @@ using Xunit;
 public class EngineTests
 {
     [Fact]
+    public void PatchStateLivesBesideThePortableApp()
+    {
+        Assert.Equal(Path.GetFullPath(Path.Combine(Engine.AppRoot, "state", "installs")), Engine.StateRoot);
+        Assert.DoesNotContain("AppData", Engine.StateRoot, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void TinyMigratedRulesExistAndRetainExplicitColorChoices()
     {
         var rules = new[] {"monster_life_+%_final_from_map", "map_players_cannot_gain_flask_charges", "map_heist_monster_life_+%_final_from_sextant"};
@@ -155,7 +162,30 @@ public class EngineTests
         Assert.Contains("DisableRendering", SyntheticGame.Text(game.ReadAll()["metadata/monsters/monster.ot"]));
         game.Use(i => PatchRunner.Restore(i,PoeGame.PoE2));
         Assert.Equal(files, game.ReadAll());
-        Assert.False(BackupStore.HasBackup(PoeGame.PoE2));
+        Assert.True(BackupStore.HasBackup(PoeGame.PoE2));
+        Assert.NotEmpty(BackupStore.GetArchives(PoeGame.PoE2));
+    }
+
+    [Fact]
+    public void InterruptedRestoreKeepsBackupHashesForAnotherRestoreAttempt()
+    {
+        const string path = "metadata/effects/spells/example.ao";
+        var files = new Dictionary<string,byte[]> {
+            [path] = SyntheticGame.Utf16("SoundEvents\r\n{\r\n sound = yes\r\n}\r\nRender {}")
+        };
+        using var game = new SyntheticGame(files);
+        game.Use(i => PatchRunner.Run(i, Engine.Select([new("skill-sounds")]), PoeGame.PoE2));
+
+        // This is the durable backup state written before the index. If index.Save then fails,
+        // the next restore must still recognise the bundle's patched hash.
+        var store = BackupStore.Open(PoeGame.PoE2);
+        store.RecordRestorePending(path, BackupStore.Hash(files[path]));
+        store.Save();
+        store.CloseArchives();
+
+        game.Use(i => PatchRunner.Restore(i, PoeGame.PoE2));
+        Assert.Equal(files, game.ReadAll());
+        Assert.True(BackupStore.HasBackup(PoeGame.PoE2));
     }
 
     [Fact]
@@ -190,6 +220,29 @@ public class EngineTests
         Assert.Contains("camera", log);
         Assert.DoesNotContain(privatePath, log);
         Assert.DoesNotContain("9.5", log);
+    }
+
+    [Fact]
+    public async Task OperationJournalRetriesProgressReplacementWhilePollerReadsTheFile()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "poe2-journal-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        var journal = new OperationJournal(directory);
+        journal.Start(new Request("apply", "index", [new("camera")]));
+
+        var reader = File.Open(Path.Combine(directory, "progress.json"), FileMode.Open, FileAccess.Read, FileShare.Read);
+        var releaseReader = Task.Run(async () =>
+        {
+            await Task.Delay(100);
+            reader.Dispose();
+        });
+
+        journal.Progress.Report(new(PatchStage.Patching, 1, 2, "camera"));
+        await releaseReader;
+
+        var progress = JsonNode.Parse(File.ReadAllText(Path.Combine(directory, "progress.json")))!;
+        Assert.Equal("running", progress["status"]!.GetValue<string>());
+        Assert.Equal("camera", progress["currentModuleId"]!.GetValue<string>());
     }
 
     [Fact]

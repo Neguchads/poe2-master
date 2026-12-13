@@ -12,7 +12,7 @@ _DispatchBridgeCall(method, args)
     global g_radarShowEnemyNormal, g_radarShowEnemyRare, g_radarShowEnemyBoss
     global g_radarShowMinions, g_radarShowNpcs, g_radarShowChests
     global g_pinnedNodePaths, g_selectedNodePath, g_radarEnabled, g_highlightedEntityPath
-    global g_skillBuffBlacklist
+    global g_skillBuffBlacklist, g_webGui
 
     switch method
     {
@@ -459,6 +459,8 @@ _DispatchBridgeCall(method, args)
             PostMessage(0xA1, 2, , , "ahk_id " g_webGui.Hwnd)
         case "WinMinimize":
             g_webGui.Minimize()
+        case "WinHideToTray":
+            HideMainWindowToTray()
         case "WinMaximize":
             state := WinGetMinMax("ahk_id " g_webGui.Hwnd)
             if (state = 1)
@@ -469,7 +471,7 @@ _DispatchBridgeCall(method, args)
         case "WinClose":
             ExitApp()
         case "ToggleAlwaysOnTop":
-            global g_alwaysOnTop, g_webGui
+            global g_alwaysOnTop
             g_alwaysOnTop := !g_alwaysOnTop
             try WinSetAlwaysOnTop(g_alwaysOnTop ? 1 : 0, "ahk_id " g_webGui.Hwnd)
             SetTimer(SaveConfig, -100)

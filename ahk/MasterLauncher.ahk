@@ -17,16 +17,25 @@ MasterStartupMode(args)
 
 MasterInit()
 {
-    global g_masterJob, g_masterBackendExe, g_masterLastLog
+    global g_masterJob, g_masterBackendExe, g_masterLastLog, g_masterStateRoot
     g_masterJob := 0
+    g_masterStateRoot := A_ScriptDir "\state"
+    EnvSet("POE2_MASTER_HOME", A_ScriptDir)
     g_masterLastLog := MasterFindLastLog()
     g_masterBackendExe := A_ScriptDir "\backend\publish\Poe2Master.Backend.exe"
 }
 
+MasterStateRoot()
+{
+    global g_masterStateRoot
+    return RTrim(g_masterStateRoot != "" ? g_masterStateRoot : A_ScriptDir "\state", "\/")
+}
+MasterJobsPath() => MasterStateRoot() "\jobs\"
+
 ; Recover the newest journal from this app's own jobs folder on the next launch.
 MasterFindLastLog(basePath := "")
 {
-    base := basePath != "" ? RTrim(basePath, "\/") "\" : EnvGet("LOCALAPPDATA") "\poe2-master\jobs\"
+    base := basePath != "" ? RTrim(basePath, "\/") "\" : MasterJobsPath()
     if !DirExist(base)
         return ""
     latest := "", latestTime := ""
@@ -104,7 +113,7 @@ MasterCommand(payload)
         exe := g_masterBackendExe
         if !FileExist(exe)
             throw Error("Unified backend missing. Run scripts\build-launcher.ps1 first.")
-        directory := EnvGet("LOCALAPPDATA") "\poe2-master\jobs\" A_NowUTC "-" DllCall("GetCurrentProcessId") "-" A_TickCount
+        directory := MasterJobsPath() A_NowUTC "-" DllCall("GetCurrentProcessId") "-" A_TickCount
         DirCreate(directory)
         input := directory "\request.json", output := directory "\result.json"
         FileAppend(inputJson, input, "UTF-8-RAW")
@@ -174,7 +183,7 @@ MasterReadLogs()
             WebViewExec('window.masterLogsReceive({ok:true,logs:"Nenhuma operação de patch foi executada nesta sessão."});')
             return
         }
-        base := EnvGet("LOCALAPPDATA") "\poe2-master\jobs\"
+        base := MasterJobsPath()
         if (SubStr(StrLower(path), 1, StrLen(StrLower(base))) != StrLower(base))
             throw Error("Caminho de log fora da pasta de operações.")
         SplitPath(path, &name)

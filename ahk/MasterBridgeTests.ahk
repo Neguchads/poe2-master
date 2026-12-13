@@ -6,6 +6,8 @@
 ; Exercises the real asynchronous AHK -> backend file/process bridge with a
 ; read-only catalog request. No game files or process memory are touched.
 MasterInit()
+g_masterStateRoot := A_Temp "\poe2-master-bridge-state-" A_TickCount
+EnvSet("POE2_MASTER_HOME", A_ScriptDir "\..")
 g_masterBackendExe := A_ScriptDir "\..\backend\publish\Poe2Master.Backend.exe"
 g_bridgeResult := ""
 payload := '{"command":"catalog","patches":[{"id":"color-mods","settings":{"lines":{"test":{"on":false,"group":"good"}}},"icons":null}]}'
@@ -38,7 +40,7 @@ try
     if (MasterFindLastLog(logDiscoveryRoot) != newLog)
         throw Error("Restart log discovery must enumerate job folders and choose the newest journal")
     DirDelete(logDiscoveryRoot, 1)
-    testLogDir := EnvGet("LOCALAPPDATA") "\poe2-master\jobs\bridge-test-" A_TickCount
+    testLogDir := MasterJobsPath() "bridge-test-" A_TickCount
     DirCreate(testLogDir)
     g_masterLastLog := testLogDir "\operation.jsonl"
     FileAppend('{"level":"error","moduleId":"camera","message":"transform failed"}`n', g_masterLastLog, "UTF-8-RAW")
@@ -46,6 +48,7 @@ try
     if !InStr(g_bridgeResult, "masterLogsReceive") || !InStr(g_bridgeResult, "moduleId")
         throw Error("Logs viewer did not read the internally selected operation journal: " g_bridgeResult)
     DirDelete(testLogDir, 1)
+    DirDelete(MasterStateRoot(), 1)
     progressPath := A_Temp "\poe2-master-progress-" A_TickCount ".json"
     FileAppend('{"status":"running","message":"module progress"}', progressPath, "UTF-8-RAW")
     g_masterJob := Map("pid", DllCall("GetCurrentProcessId"), "progress", progressPath, "lastProgress", "", "output", "", "directory", A_Temp)
