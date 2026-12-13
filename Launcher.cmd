@@ -6,4 +6,6 @@ if not exist "runtime\AutoHotkey\AutoHotkey64.exe" (
   pause
   exit /b 1
 )
-start "" "runtime\AutoHotkey\AutoHotkey64.exe" /ErrorStdOut "%~dp0InGameStateMonitor.ahk" --launcher-only
+set "launch_mode=--launcher-only"
+if exist "profiles\current-migrated\profile.enabled" set "launch_mode=--migrated-profile"
+start "" "runtime\AutoHotkey\AutoHotkey64.exe" /ErrorStdOut "%~dp0InGameStateMonitor.ahk" %launch_mode%

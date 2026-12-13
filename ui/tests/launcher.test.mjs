@@ -103,3 +103,15 @@ test('monitor activation never claims a connected game',()=>{
   assert.equal(d.getElementById('master-monitor').textContent,'Monitor ativado');
   assert.doesNotMatch(d.getElementById('master-status').textContent,/Monitor conectado/);
 });
+
+test('explicit migrated mode loads applied choices without writing or starting monitor',()=>{
+  const {w,d,requests}=setup();w.masterReceive({ok:true,indexPath:'index',applied:{patches:[{id:'camera',settings:{zoom:2.4}}]}},true);
+  assert.equal(d.querySelector('[data-patch="camera"] input').checked,true);
+  assert.equal(d.getElementById('master-load-migrated').hidden,false);
+  assert.equal(requests.filter(r=>r.command==='apply'||r.method==='MasterEnableMonitor').length,0);
+  d.getElementById('master-load-migrated').click();assert.equal(requests.at(-1).command,'migration-profile');
+  w.masterReceive({ok:true,migrationProfile:{patches:[{id:'minimap',settings:{reveal:0.75}}]}},true);
+  assert.equal(d.querySelector('[data-patch="camera"] input').checked,false);
+  assert.equal(d.querySelector('[data-patch="minimap"] input').checked,true);
+  assert.equal(requests.filter(r=>r.command==='apply').length,0);
+});

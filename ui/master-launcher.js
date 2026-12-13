@@ -3,7 +3,7 @@
 (() => {
   'use strict';
   const $=id=>document.getElementById(id);
-  const state={catalog:[],views:new Map(),busy:false,selected:null,loaded:false,applied:null,monitor:false};
+  const state={catalog:[],views:new Map(),busy:false,selected:null,loaded:false,applied:null,monitor:false,profileSelectionLoaded:false};
   const names={camera:'Câmera',minimap:'Minimapa','color-mods':'Cores dos modificadores','monster-icons':'Ícones dos monstros','monster-hp':'Barras de vida','atlas-fog':'Névoa do Atlas',environment:'Ambiente',light:'Iluminação',shadow:'Sombras','post-process':'Filtros de tela',delirium:'Delirium',corpse:'Cadáveres',particles:'Partículas',effects:'Efeitos',mtx:'Cosméticos MTX','loading-screen':'Tela de carregamento','black-screen':'Cenário oculto','skill-sounds':'Sons de habilidades','monster-sounds':'Sons dos monstros','disable-sounds':'Sons de efeitos','compact-mod-lines':'Descrições compactas'};
   const groups=[{title:'MAPA E INTERFACE',ids:['camera','minimap','color-mods','monster-icons','monster-hp','atlas-fog','compact-mod-lines']},{title:'CENÁRIO',ids:['environment','light','shadow','post-process','delirium','corpse','loading-screen']},{title:'EFEITOS E ÁUDIO',ids:['particles','effects','mtx','black-screen','skill-sounds','monster-sounds','disable-sounds']}];
   const profiles={none:[],minimal:['minimap','atlas-fog','color-mods','monster-hp'],clarity:['minimap','atlas-fog','monster-hp','environment','post-process'],balanced:['minimap','atlas-fog','monster-hp','environment','post-process','delirium','effects','mtx'],performance:['minimap','atlas-fog','monster-hp','environment','post-process','delirium','effects','mtx','particles','shadow','light']};
@@ -12,7 +12,7 @@
   const back=document.createElement('button');back.id='master-return';back.textContent='← PoE2 Master · patches e launcher';back.onclick=home;document.body.insertBefore(back,$('topbar'));
   const panel=document.createElement('div');panel.id='panel-launcher';panel.className='tab-panel';
   panel.innerHTML=`<div class="master-top"><span class="master-brand">PoE2 Master</span><input id="master-path" aria-label="Índice do jogo" placeholder="Path of Exile 2 / Bundles2 / _.index.bin"><button id="master-browse">Selecionar</button><button id="master-check">Status</button><button id="master-advanced">PoEformance →</button><button id="master-close" title="Fechar">×</button></div>
-    <div class="master-bar"><select id="master-preset" aria-label="Preset"><option value="none">Tudo desabilitado</option><option value="minimal">Mapa e interface</option><option value="clarity">Clareza · experimental</option><option value="balanced">Equilibrado · experimental</option><option value="performance">Desempenho · experimental</option></select><button id="master-load-preset">Selecionar preset</button><button id="master-load-applied">Carregar seleção aplicada</button><span class="master-caption">tiny + PoeRedux + PoEformance · um app</span></div>
+    <div class="master-bar"><select id="master-preset" aria-label="Preset"><option value="none">Tudo desabilitado</option><option value="minimal">Mapa e interface</option><option value="clarity">Clareza · experimental</option><option value="balanced">Equilibrado · experimental</option><option value="performance">Desempenho · experimental</option></select><button id="master-load-preset">Selecionar preset</button><button id="master-load-applied">Carregar seleção aplicada</button><button id="master-load-migrated" hidden>Perfil migrado completo</button><span class="master-caption">tiny + PoeRedux + PoEformance · um app</span></div>
     <div class="master-workspace"><div id="master-cards"></div><aside id="master-details"><h3>Escolha uma opção</h3><p>Todas começam desligadas. Selecione um cartão para ajustar seus detalhes.</p><p>Marcar opções não altera o jogo. Aplicar grava os patches selecionados e restaura os anteriormente aplicados que foram desmarcados.</p><p class="master-warning">Aguarde o teste de estabilidade antes de ativar automações de vida/mana.</p></aside></div>
     <div id="master-recovery" hidden><label><input id="master-verified" type="checkbox"> Verifiquei os arquivos na Steam e confirmei os originais.</label> <button id="master-recover">Liberar após verificação</button><span class="master-warning"> Apenas libera o marcador; não restaura arquivos.</span></div>
     <div class="master-bottom"><div id="master-status" role="status" aria-live="polite">Carregando catálogo. Nenhuma gravação iniciada.</div><button id="master-monitor">Ativar monitor</button><button id="master-restore">Restaurar original</button><button id="master-apply">Aplicar 0 patches</button><button id="master-launch">Abrir jogo</button></div>`;
@@ -99,11 +99,14 @@
       for(const [key,line]of v.lines){const value=s.settings?.lines?.[key];if(value){line.enabled.checked=value.on;line.choice.value=value.group;}}
     }count();
   }
-  window.masterReceive=result=>{
+  window.masterReceive=(result,resumeProfile=false)=>{
     busy(false);if(!result.ok){message('Falha: '+(result.error||'sem resultado'));return;}
+    if(resumeProfile)$('master-load-migrated').hidden=false;
+    if(result.migrationProfile){restoreSelection(result.migrationProfile.patches);message('Perfil completo carregado na seleção. Nenhum arquivo foi alterado; ajustes experimentais exigem Aplicar.');return;}
     if(result.selectedPath!==undefined){if(result.selectedPath){$('master-path').value=result.selectedPath;send('status');}else message('Seleção cancelada.');return;}
     if(result.patches){state.catalog=result.patches;state.loaded=true;render();message('Todas as opções desabilitadas. Nenhum patch aplicado por esta tela.');send('status');return;}
     if(result.indexPath){$('master-path').value=result.indexPath;state.applied=result.applied;$('master-recovery').hidden=!(result.interrupted&&!result.backupExists);$('master-verified').checked=false;
+      if(resumeProfile&&result.applied&&!state.profileSelectionLoaded){restoreSelection(result.applied.patches);state.profileSelectionLoaded=true;}
       message('Jogo '+(result.gameRunning?'aberto':'fechado')+' · Backup '+(result.backupExists?'disponível':'ausente')+(result.applied?'\nÚltima operação: '+result.applied.completedUtc:'\nNenhuma aplicação registrada.')+
         (result.migrationRequired?'\nMigração pendente: restaure os patches no tiny/PoeRedux antes de aplicar aqui.':'')+(result.interrupted?'\nOperação interrompida: restaure antes de aplicar.':''));return;}
     if(result.command==='recover'){state.applied=null;$('master-recovery').hidden=true;message('Marcador liberado após sua confirmação dos originais. Esta ação não restaurou nem aplicou patches.');return;}
@@ -120,6 +123,7 @@
   $('master-apply').onclick=()=>{if([...state.views.values()].some(v=>v.toggle.checked&&[...v.fields.values()].some(i=>!i.checkValidity()))){message('Confira os valores dos campos.');return;}send('apply');};
   $('master-restore').onclick=()=>send('restore');$('master-launch').onclick=()=>ahkCall('StartGame');
   $('master-load-applied').onclick=()=>{if(state.applied){restoreSelection(state.applied.patches);message('Seleção aplicada carregada. Nenhum arquivo foi alterado.');}else message('Confira uma instalação com aplicação registrada primeiro.');};
+  $('master-load-migrated').onclick=()=>send('migration-profile');
   $('master-load-preset').onclick=()=>{render();for(const [id,v]of state.views)v.toggle.checked=profiles[$('master-preset').value].includes(id);
     if($('master-preset').value!=='none')for(const [id,keys]of Object.entries({environment:['area','effect_spawner'],'post-process':['bloom']})){for(const key of keys){const input=state.views.get(id)?.switches.get(key);if(input)input.checked=false;}}
     count();message('Preset selecionado. Clique em Aplicar para gravar.');};

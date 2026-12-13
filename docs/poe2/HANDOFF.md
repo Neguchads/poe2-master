@@ -1,5 +1,19 @@
 # Handoff — 2026-12-13
 
+## Latest authorized work: full configuration migration
+
+User explicitly requested migration of all current configuration and a live test. Installed app updated to 0.45.13.6 in the existing 0.45.13.5-test folder. All source profile data remains local/ignored. Original preferences/backups are preserved in the game's docs/poe2/backups/migration-20261213-120200; tiny backup SHA256 was checked before restoring.
+
+Completed: tiny GUI Restore showed Not patched/Restored 1 file; active tiny backup removed by its own restore, safety copy retained. New engine applied 4 map/interface patches (14 files, no notFound), then restored all 14; a read-only probe compared every restored file to the original ZIP bytes with zero mismatches. Final minimum profile reapplied (14 files). Full eight-option tiny selection is preserved locally, including zoom 2.4 and light switches, while the first test excludes scene/camera changes. All 69 colors transferred; three missing catalog rules were confirmed in live stat_descriptions.csd and added disabled by default.
+
+Copied old INI/alerts/hotkeys/MCP profile, WAV, existing session/export directories, all nonempty data TSV/JSON files; data hashes matched. Old config had no saved sessions. Configured new MCP dependency directory and changed Codex's poeformance server path to the new app (existing bridge can still talk to same port until reconnect). New explicit --migrated-profile preserves settings/applied selection without starting game attach timers; Launcher.cmd opts in only with a local profile.enabled marker. Fresh installations remain all OFF. Native API verified before monitoring: connected=0, fresh=0, inGame=0; radar/HUD/map/zone/range=1, life55/mana35, paused1, AutoPilot0/AutoFlask0. Flasks group remains disabled.
+
+Live test blocker: Abrir jogo launched Steam, but Steam requested sign-in. User was asked to log in and enter a character/city; reply pending. The new app was subsequently closed (no crash/error event observed). Do not manipulate Steam authentication. Once user is ready, open the new app with --migrated-profile if needed, inspect visuals with monitor OFF, then explicitly activate monitor and validate state/entities/alerts. Do not activate input automation. Record post-crash stability separately; no successful live character test yet.
+
+Migration checks: 44 engine, 11 integration/catalog, 3 binding, 8 safety/API, startup/async bridge and 10 DOM cases passed. Final minor source changes require matching installed files and required PR review/checks. Next command: git status --short, then check processes and http://127.0.0.1:7777/state. Profile files in %LOCALAPPDATA%/Programs/PoE2Master/0.45.13.5-test/profiles/current-migrated include full/test JSONs and migration-report.json.
+
+## Original delivery checkpoint
+
 Current objective: ship a single Redux-style launcher containing tiny/PoeRedux patch options and PoEformance live functionality. User requested all options present but OFF by default. User explicitly overrode quota-based stopping.
 
 Branch: `feature/unified-launcher`, base `86d14aa96628cc45e83c8d96a256af8075b41099`. Worktree under `.codex/worktrees/poe2-unificado/poe2-master`, attached to chat. Existing installed app and game patches are separate from these changes.

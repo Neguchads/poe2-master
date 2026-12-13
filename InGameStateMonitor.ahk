@@ -18,10 +18,9 @@
 #Warn LocalSameAsGlobal, Off
 
 SetWorkingDir(A_ScriptDir)
-g_launcherOnly := false
-for startupArg in A_Args
-    if (startupArg = "--launcher-only")
-        g_launcherOnly := true
+g_bootOptions := MasterStartupMode(A_Args)
+g_launcherOnly := g_bootOptions["launcherOnly"]
+g_resumePreferences := g_bootOptions["resumePreferences"]
 #Include Lib/WebViewToo.ahk
 #Include ahk/PoE2MemoryReader.ahk
 #Include ahk/PatchChecker.ahk
@@ -51,7 +50,7 @@ When you create new functions, always add a 2-3 line comment beforehand: what th
 When you create new variables, always name them meaningfully and follow the existing general style.
 */
 
-POEFORMANCE_VERSION := "0.45.13.5"
+POEFORMANCE_VERSION := "0.45.13.6"
 
 ; ── WebView2Loader.dll bundling (compiled .exe only) ──────────────────────
 ; Lib/WebView2.ahk loads WebView2Loader.dll via DllCall, with a fallback that
@@ -347,7 +346,7 @@ g_hkOneShotPerTick := (IniRead(_ConfigPath(), "Hotkeys", "oneShotPerTick", "0") 
 
 ; The unified entry point starts with every live feature off. Loading a saved
 ; profile must not reactivate input automation or overlays without an action.
-if g_launcherOnly
+if (g_launcherOnly && !g_resumePreferences)
 {
     g_updatesPaused := true
     g_autoPilotEnabled := false

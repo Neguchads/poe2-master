@@ -8,9 +8,17 @@
 
 Os presets Clareza/Equilibrado/Desempenho são adaptações, não equivalência byte a byte com tiny. O padrão é Tudo desabilitado. Carregar seleção aplicada recupera explicitamente as opções da última operação; consultar Status não as habilita.
 
+## Perfil migrado autorizado
+
+Uma instalação nova continua começando com tudo desligado. Após uma migração explícita, o marcador local `profiles/current-migrated/profile.enabled` faz Launcher.cmd usar `--migrated-profile`: mantém as preferências copiadas e carrega a seleção realmente aplicada, mas ainda não conecta ao processo do jogo. Ativar monitor continua sendo uma ação separada. A API local respeita a preferência importada; nenhuma automação é habilitada por esse modo.
+
+O botão Perfil migrado completo carrega a seleção original do tiny para edição, incluindo ajustes experimentais; não aplica arquivos. O perfil de teste separado contém só minimapa, Atlas, cores e barras de vida. Os snapshots originais, as duas seleções JSON e o relatório ficam em profiles/current-migrated, fora do Git. Configurações de liga, alertas, filtros, cores, teclas, preços, sons e histórico já salvo devem ser copiados antes de abrir o programa, com ambas as versões fechadas.
+
+Na migração de 13/12, as 69 cores foram preservadas. Três IDs existentes no arquivo real stat_descriptions.csd estavam ausentes no catálogo gerado do Redux e foram acrescentados como extensões desabilitadas por padrão. O primeiro Apply do novo motor gravou 14 arquivos; Restore devolveu os 14 originais, confirmados por comparação byte a byte; depois o perfil mínimo foi reaplicado. As oito opções originais permanecem guardadas no perfil completo, com câmera/iluminação fora do primeiro teste.
+
 ## PoEformance
 
-Ativar monitor inicia a leitura na mesma janela; o estado conectado/desconectado fica no painel PoEformance. As funções continuam desligadas até ativação individual em PoEformance → Config, Alerts, Loot e Hotkeys. O monitor não ativa AutoPilot, combate, exploração, coleta ou poções sozinho.
+Ativar monitor inicia a leitura na mesma janela; o estado conectado/desconectado fica no painel PoEformance. Na abertura padrão, as funções ficam desligadas até ativação individual em PoEformance → Config, Alerts, Loot e Hotkeys. No modo migrado, overlays, alertas e lucro respeitam o perfil importado. O monitor sempre mantém AutoPilot e poções desligados na ativação; os grupos de envio de teclas também são desabilitados.
 
 - Alertas: categorias de chefes, raros, únicos, baús, NPCs e saídas, com banner, beep/arquivo, destaque, flash e log; dependem de detecção pelo cliente. Ative o controle mestre e só os canais desejados.
 - Coleta: filtros por raridade/moeda e comportamento do AutoPilot; automação começa desligada. Tamanho do inventário, alvo e projeção precisam ser conferidos em jogo antes de uso continuado.

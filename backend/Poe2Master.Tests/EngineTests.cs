@@ -12,6 +12,16 @@ using Xunit;
 public class EngineTests
 {
     [Fact]
+    public void TinyMigratedRulesExistAndRetainExplicitColorChoices()
+    {
+        var rules = new[] {"monster_life_+%_final_from_map", "map_players_cannot_gain_flask_charges", "map_heist_monster_life_+%_final_from_sextant"};
+        var lines = new JsonObject();
+        foreach(var id in rules)lines[id]=new JsonObject{["on"]=true,["group"]="Dangerous"};
+        var patch=Assert.IsType<ColorMods>(Assert.Single(Engine.Select([new("color-mods",new JsonObject{["lines"]=lines})])));
+        foreach(var id in rules){Assert.Contains(patch.Lines,l=>l.Key==id);Assert.True(patch.Choices[id].Enabled);Assert.Equal("Dangerous",patch.Choices[id].Group);}
+    }
+
+    [Fact]
     public void IndexOpenFailureDoesNotStrandPendingMarker()
     {
         var root = Path.Combine(Path.GetTempPath(), "poe2-marker-tests", Guid.NewGuid().ToString("N"));

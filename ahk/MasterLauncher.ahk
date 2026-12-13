@@ -1,5 +1,20 @@
 ; Unified patch host. Jobs run out of process so scanning bundles never blocks
 ; the radar/WebView thread. Settings and paths travel through JSON, not a shell.
+; Selects cold/all-OFF or explicitly migrated preferences without starting the
+; game monitor. Ordinary developer launches retain the existing host behavior.
+MasterStartupMode(args)
+{
+    launcherOnly := false, resumePreferences := false
+    for arg in args
+    {
+        if (arg = "--launcher-only")
+            launcherOnly := true
+        if (arg = "--migrated-profile")
+            launcherOnly := true, resumePreferences := true
+    }
+    return Map("launcherOnly", launcherOnly, "resumePreferences", resumePreferences)
+}
+
 MasterInit()
 {
     global g_masterJob, g_masterBackendExe
@@ -11,12 +26,13 @@ MasterInit()
 ; process attachment until explicitly requested; automated inputs remain off.
 MasterEnableMonitor()
 {
-    global g_launcherOnly, g_updatesPaused, g_autoPilotEnabled, g_hotkeyGroups, g_hkEvalInterval
+    global g_launcherOnly, g_updatesPaused, g_autoPilotEnabled, g_autoFlaskEnabled, g_hotkeyGroups, g_hkEvalInterval
     if !g_launcherOnly
         return
     for group in g_hotkeyGroups
         group["enabled"] := 0
     g_autoPilotEnabled := false
+    g_autoFlaskEnabled := false
     g_updatesPaused := false
     g_launcherOnly := false
     HotkeysRegisterAll()
@@ -43,6 +59,15 @@ MasterCommand(payload)
         if !(request is Map) || !request.Has("command")
             throw Error("Invalid launcher request.")
         command := request["command"]
+        if (command = "migration-profile")
+        {
+            profilePath := A_ScriptDir "\profiles\current-migrated\tiny-full-selection.json"
+            profileJson := FileRead(profilePath, "UTF-8")
+            if !(JsonFull_Parse(profileJson) is Map)
+                throw Error("Migrated profile is invalid.")
+            WebViewExec('window.masterReceive({ok:true,migrationProfile:' profileJson '},true);')
+            return
+        }
         if (command = "browse")
         {
             path := FileSelect(1, , "Select PoE2 Bundles2\_.index.bin", "Game index (*.bin)")
@@ -78,7 +103,7 @@ MasterCommand(payload)
 ; a result is a failure, never a successful apply or restore.
 MasterPoll()
 {
-    global g_masterJob
+    global g_masterJob, g_resumePreferences
     if !IsObject(g_masterJob) || ProcessExist(g_masterJob["pid"])
         return
     SetTimer(MasterPoll, 0)
@@ -87,7 +112,8 @@ MasterPoll()
         result := FileRead(g_masterJob["output"], "UTF-8")
         if !(JsonFull_Parse(result) is Map)
             throw Error("Backend returned invalid JSON.")
-        WebViewExec("window.masterReceive(" result ");")
+        profileMode := IsSet(g_resumePreferences) && g_resumePreferences
+        WebViewExec("window.masterReceive(" result "," (profileMode ? "true" : "false") ");")
     }
     catch as e
         WebViewExec("window.masterReceive(" JsonFull_Stringify(Map("ok", 0, "error", "Backend failed: " e.Message)) ");")

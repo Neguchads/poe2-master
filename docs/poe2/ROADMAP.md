@@ -15,7 +15,9 @@ Goal: one Redux-inspired application for tiny-compatible patch options, PoeRedux
 - [x] Package/build/install/removal instructions and reproducible verification script. Local test package installed separately with desktop shortcut.
 - [x] First review findings addressed: safe interrupted recovery, immediately loadable applied state, truthful monitor activation, startup bridge initialization.
 - [x] Draft PR #1 and required code review; three findings corrected and re-reviewed at 9caa434 with no new blockers. Keep draft for real-game acceptance below.
-- [ ] Real game apply/restore after clean migration from tiny (existing backup currently blocks writes intentionally).
+- [x] Clean tiny restore, backed-up configuration migration, new engine real Apply/Restore: 14 originals compared byte-for-byte with zero mismatches. Minimum profile reapplied for the visual test.
+- [x] Explicit migrated-profile startup restores saved preferences/applied selections without starting monitor. Full eight-option tiny selection and all 69 colors preserved.
+- [ ] In-game visual check and monitor activation after user signs into Steam.
 - [ ] User confirms stable play without PoEformance after `0xc0000005` crash; cause is unproven.
 - [ ] Controlled monitor/flask tests after baseline stability. No automatic re-enabling.
 
