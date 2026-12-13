@@ -30,28 +30,36 @@ public static class Engine
         var selected = new List<IPatch>();
         foreach (var selection in selections)
         {
-            if (!catalog.Remove(selection.Id, out var patch))
-                throw new InvalidDataException($"Unknown or duplicate patch: {selection.Id}");
-            if (selection.Settings is not null)
+            try
             {
-                if (patch is not IPatchSettings configurable)
-                    throw new InvalidDataException($"Patch has no settings: {selection.Id}");
-                if (patch is Camera && selection.Settings["zoom"] is JsonNode z &&
-                    (!z.AsValue().TryGetValue<double>(out var zoom) || !double.IsFinite(zoom) || zoom < Camera.MinZoom || zoom > Camera.MaxZoom))
-                    throw new InvalidDataException("Camera zoom must be between 1.2 and 10.");
-                configurable.LoadSettings(selection.Settings);
-            }
-            if (selection.Icons is not null)
-            {
-                if (patch is not MonsterIcons icons) throw new InvalidDataException("Icons belong to monster-icons.");
-                foreach (var (id, icon) in selection.Icons)
+                if (!catalog.Remove(selection.Id, out var patch))
+                    throw new InvalidDataException($"Unknown or duplicate patch: {selection.Id}");
+                if (selection.Settings is not null)
                 {
-                    if (icons.IconOf(id) is null || string.IsNullOrWhiteSpace(icon) || icon.Length > 100 || icon.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '_'))
-                        throw new InvalidDataException($"Invalid icon: {id}");
-                    icons.SetIcon(id, icon);
+                    if (patch is not IPatchSettings configurable)
+                        throw new InvalidDataException($"Patch has no settings: {selection.Id}");
+                    if (patch is Camera && selection.Settings["zoom"] is JsonNode z &&
+                        (!z.AsValue().TryGetValue<double>(out var zoom) || !double.IsFinite(zoom) || zoom < Camera.MinZoom || zoom > Camera.MaxZoom))
+                        throw new InvalidDataException("Camera zoom must be between 1.2 and 10.");
+                    configurable.LoadSettings(selection.Settings);
                 }
+                if (selection.Icons is not null)
+                {
+                    if (patch is not MonsterIcons icons) throw new InvalidDataException("Icons belong to monster-icons.");
+                    foreach (var (id, icon) in selection.Icons)
+                    {
+                        if (icons.IconOf(id) is null || string.IsNullOrWhiteSpace(icon) || icon.Length > 100 || icon.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '_'))
+                            throw new InvalidDataException($"Invalid icon: {id}");
+                        icons.SetIcon(id, icon);
+                    }
+                }
+                selected.Add(patch);
             }
-            selected.Add(patch);
+            catch (Exception error)
+            {
+                if (!error.Data.Contains("moduleId")) error.Data["moduleId"] = selection.Id;
+                throw;
+            }
         }
         return selected;
     }
@@ -110,7 +118,9 @@ public static class Engine
 
     // Catalog is read-only and independent of a running game. Mutations acquire an
     // OS file lock before opening the backup store or index.
-    public static object Execute(Request request)
+    public static object Execute(Request request) => Execute(request, null);
+
+    public static object Execute(Request request, OperationJournal? journal)
     {
         if (request.Command == "catalog")
             return new { ok = true, patches = Catalog().Select(p => new
@@ -143,6 +153,8 @@ public static class Engine
             return new { ok = true, command = "recover", message = "Interrupted marker cleared after acknowledged Steam verification. No game files were restored or patched by this action." };
         }
         if (request.Command == "apply" && ExternalBackupConflict() is { } conflict) throw new InvalidOperationException(conflict);
+        var previous = ReadAppliedSelections(state);
+        journal?.IncludePreviouslyApplied(previous);
         var patches = request.Command == "restore" ? [] : Select(request.Patches ?? throw new InvalidDataException("Missing patches."));
         // A pending marker survives crashes: recovery requires restore/Steam verification,
         // and an unverified partial apply is never presented as successful.
@@ -151,7 +163,8 @@ public static class Engine
         if (request.Command == "restore" && !BackupStore.HasBackup(PoeGame.PoE2))
             throw new InvalidOperationException("No unified backup found. Restore with the original tool or verify game files in Steam.");
         var result = WithIndexMarker(index, pending, request, i => request.Command == "restore"
-            ? PatchRunner.Restore(i, PoeGame.PoE2) : PatchRunner.Run(i, patches, PoeGame.PoE2));
+            ? PatchRunner.Restore(i, PoeGame.PoE2, journal?.Progress)
+            : PatchRunner.Run(i, patches, PoeGame.PoE2, journal?.Progress, journal is null ? null : journal.ModuleFailed));
         var summary = new { ok = true, command = request.Command, result.FilesChecked, result.FilesWritten, result.FilesRestored,
             result.FilesBackedUp, result.FilesReplacedByGame, notFound = result.PatchesThatFoundNothing.Select(p => p.Id).ToArray(),
             notes = patches.OfType<MonsterIcons>().SelectMany(p => p.Notes).ToArray(), backupDirectory = BackupStore.BackupDirectory };
@@ -159,8 +172,33 @@ public static class Engine
         File.WriteAllText(state + ".tmp", JsonSerializer.Serialize(record, Json));
         File.Move(state + ".tmp", state, true);
         File.Delete(pending);
+        var requested = request.Command == "restore" ? Array.Empty<Selection>() : request.Patches ?? [];
+        var notFound = result.PatchesThatFoundNothing.Select(p => p.Id).ToHashSet(StringComparer.Ordinal);
+        var modules = requested.Select(p => p.Id).Concat(previous.Select(p => p.Id)).Distinct(StringComparer.Ordinal).Select(id =>
+            request.Command == "restore"
+                ? new OperationModule(id, "success", "Original restaurado.")
+                : !requested.Any(p => p.Id == id)
+                    ? new OperationModule(id, "success", "Patch removido; arquivos originais restaurados.")
+                    : notFound.Contains(id)
+                        ? new OperationModule(id, "warning", "Nenhuma correspondência no jogo; o patch não foi confirmado.")
+                        : new OperationModule(id, "success", "Patch aplicado e estado salvo.")).ToArray();
+        var outcome = journal?.Complete(modules);
         var response = JsonSerializer.SerializeToNode(summary, Json)!.AsObject();
         response["applied"] = JsonSerializer.SerializeToNode(record, Json);
+        response["status"] = outcome?.Status ?? (modules.Any(m => m.Status == "warning") ? "warning" : "success");
+        response["modules"] = JsonSerializer.SerializeToNode(modules, Json);
+        if (outcome is not null) response["logPath"] = outcome.LogPath;
         return response;
+    }
+
+    private static Selection[] ReadAppliedSelections(string state)
+    {
+        if (!File.Exists(state)) return [];
+        try
+        {
+            var node = JsonNode.Parse(File.ReadAllText(state))?["patches"];
+            return node?.Deserialize<Selection[]>(Json) ?? [];
+        }
+        catch (JsonException) { return []; }
     }
 }

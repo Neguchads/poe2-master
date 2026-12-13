@@ -17,9 +17,25 @@ MasterStartupMode(args)
 
 MasterInit()
 {
-    global g_masterJob, g_masterBackendExe
+    global g_masterJob, g_masterBackendExe, g_masterLastLog
     g_masterJob := 0
+    g_masterLastLog := MasterFindLastLog()
     g_masterBackendExe := A_ScriptDir "\backend\publish\Poe2Master.Backend.exe"
+}
+
+; Recover the newest journal from this app's own jobs folder on the next launch.
+MasterFindLastLog()
+{
+    base := EnvGet("LOCALAPPDATA") "\poe2-master\jobs\"
+    if !DirExist(base)
+        return ""
+    latest := "", latestTime := ""
+    Loop Files, base "*\operation.jsonl", "F"
+    {
+        if (A_LoopFileTimeModified > latestTime)
+            latest := A_LoopFileFullPath, latestTime := A_LoopFileTimeModified
+    }
+    return latest
 }
 
 ; Enables the existing live monitor in this same window. Startup stays free of
@@ -50,7 +66,7 @@ MasterEnableMonitor()
 ; not mutate the game. All game guards are repeated inside the backend.
 MasterCommand(payload)
 {
-    global g_masterJob, g_masterBackendExe
+    global g_masterJob, g_masterBackendExe, g_masterLastLog
     if IsObject(g_masterJob)
         return
     try
@@ -89,7 +105,10 @@ MasterCommand(payload)
         input := directory "\request.json", output := directory "\result.json"
         FileAppend(inputJson, input, "UTF-8-RAW")
         Run('"' exe '" "' input '" "' output '"', A_ScriptDir, "Hide", &pid)
-        g_masterJob := Map("pid", pid, "output", output, "directory", directory)
+        progressPath := directory "\progress.json"
+        if (command = "apply" || command = "restore")
+            g_masterLastLog := directory "\operation.jsonl"
+        g_masterJob := Map("pid", pid, "output", output, "directory", directory, "progress", progressPath, "lastProgress", "")
         SetTimer(MasterPoll, 200)
     }
     catch as e
@@ -104,8 +123,25 @@ MasterCommand(payload)
 MasterPoll()
 {
     global g_masterJob, g_resumePreferences
-    if !IsObject(g_masterJob) || ProcessExist(g_masterJob["pid"])
+    if !IsObject(g_masterJob)
         return
+    if ProcessExist(g_masterJob["pid"])
+    {
+        progressPath := g_masterJob["progress"]
+        if FileExist(progressPath)
+        {
+            try
+            {
+                progress := FileRead(progressPath, "UTF-8")
+                if (progress != g_masterJob["lastProgress"])
+                {
+                    g_masterJob["lastProgress"] := progress
+                    WebViewExec("window.masterProgress(JSON.parse(" JsonFull_Stringify(progress) "));")
+                }
+            }
+        }
+        return
+    }
     SetTimer(MasterPoll, 0)
     try
     {
@@ -119,4 +155,37 @@ MasterPoll()
         WebViewExec("window.masterReceive(" JsonFull_Stringify(Map("ok", 0, "error", "Backend failed: " e.Message)) ");")
     ; Keep requests/results for diagnosis; they contain no credentials.
     g_masterJob := 0
+}
+
+; The WebView can read only the operation journal selected internally when the
+; backend job started. It never accepts a user-supplied filesystem path.
+MasterReadLogs()
+{
+    global g_masterLastLog
+    try
+    {
+        path := g_masterLastLog
+        if (path = "")
+        {
+            WebViewExec('window.masterLogsReceive({ok:true,logs:"Nenhuma operação de patch foi executada nesta sessão."});')
+            return
+        }
+        base := EnvGet("LOCALAPPDATA") "\poe2-master\jobs\"
+        if (SubStr(StrLower(path), 1, StrLen(StrLower(base))) != StrLower(base))
+            throw Error("Caminho de log fora da pasta de operações.")
+        SplitPath(path, &name)
+        if (name != "operation.jsonl")
+            throw Error("Arquivo de log inválido.")
+        if !FileExist(path)
+        {
+            WebViewExec('window.masterLogsReceive({ok:true,logs:"A operação começou; ainda não há eventos no log."});')
+            return
+        }
+        logs := FileRead(path, "UTF-8")
+        if (StrLen(logs) > 300000)
+            logs := "… eventos anteriores omitidos …`n" SubStr(logs, -300000)
+        WebViewExec("window.masterLogsReceive(" JsonFull_Stringify(Map("ok", true, "logs", logs)) ");")
+    }
+    catch as e
+        WebViewExec("window.masterLogsReceive(" JsonFull_Stringify(Map("ok", false, "logs", e.Message)) ");")
 }

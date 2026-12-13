@@ -35,8 +35,12 @@ test('all options start disabled and navigation never applies patches',()=>{
   assert.equal(d.getElementById('master-apply').textContent,'Aplicar 0 patches');
   assert.equal(d.getElementById('master-advanced').textContent,'Painel do jogo');
   assert.equal(d.querySelector('.master-brand img').getAttribute('src'),'master-icon.svg');
+  assert.equal(d.querySelector('[data-patch="camera"]').dataset.state,'clean');
+  assert.equal(d.querySelector('[data-patch="camera"] .master-module-state').dataset.state,'clean');
   d.getElementById('master-advanced').click();
+  assert.ok(d.body.classList.contains('master-game-theme'));
   d.getElementById('master-return').click();
+  assert.ok(!d.body.classList.contains('master-game-theme'));
   assert.equal(requests.filter(r=>r.command==='apply'||r.method==='MasterEnableMonitor').length,0);
   assert.equal(requests.filter(r=>r.method==='StartGame'||r.method==='OpenUrl').length,0);
 });
@@ -56,7 +60,7 @@ test('invalid zoom blocks Apply before bridge request',()=>{
   const {d,requests}=setup();d.querySelector('[data-patch="camera"] input').click();
   d.querySelector('#master-details input[type="number"]').value='11';d.getElementById('master-apply').click();
   assert.equal(requests.filter(r=>r.command==='apply').length,0);
-  assert.match(d.getElementById('master-status').textContent,/Confira/);
+  assert.match(d.getElementById('master-status').textContent,/Falha no módulo.*campo.*Zoom/);
 });
 
 test('stored applied settings require explicit load and retain disabled startup',()=>{
@@ -91,6 +95,40 @@ test('successful Apply immediately updates the explicitly loadable selection',()
   assert.equal(d.querySelector('#master-details input[type="number"]').value,'9');
 });
 
+test('module cards turn red when edited, green after confirmed apply, and red again after another edit',()=>{
+  const {w,d,requests}=setup();const card=d.querySelector('[data-patch="camera"]');const toggle=card.querySelector('input');
+  assert.equal(card.dataset.state,'clean');toggle.click();assert.equal(card.dataset.state,'dirty');
+  const zoom=d.querySelector('#master-details input[type="number"]');zoom.value='9';zoom.dispatchEvent(new w.Event('input',{bubbles:true}));
+  d.getElementById('master-apply').click();const sent=requests.find(r=>r.command==='apply');
+  w.masterReceive({ok:true,command:'apply',filesWritten:1,filesRestored:0,modules:[{id:'camera',status:'success',message:'Patch aplicado.'}],applied:{patches:sent.patches}});
+  assert.equal(card.dataset.state,'applied');
+  zoom.value='8';zoom.dispatchEvent(new w.Event('input',{bubbles:true}));
+  assert.equal(card.dataset.state,'dirty');assert.match(card.querySelector('.master-module-state').textContent,/Alteração pendente/);
+});
+
+test('failed module is yellow, unconfirmed modules are visible, and Logs opens the safe text viewer',()=>{
+  const {w,d,requests}=setup();d.querySelector('[data-patch="camera"] input').click();d.getElementById('master-apply').click();
+  w.masterReceive({ok:false,status:'error',error:'transform exploded',failedModule:'camera',modules:[
+    {id:'camera',status:'error',message:'transform exploded'},{id:'minimap',status:'aborted',message:'Não confirmado.'}]});
+  assert.equal(d.querySelector('[data-patch="camera"]').dataset.state,'failure');
+  assert.equal(d.querySelector('[data-patch="minimap"]').dataset.state,'aborted');
+  assert.match(d.getElementById('master-status').textContent,/módulo "Câmera"/);
+  assert.equal(d.querySelectorAll('.master-module-result').length,2);
+  d.getElementById('master-logs').click();assert.equal(requests.at(-1).method,'MasterLogs');
+  w.masterLogsReceive({ok:true,logs:'{"level":"error","moduleId":"camera","message":"transform exploded"}'});
+  assert.match(d.getElementById('master-log-content').textContent,/\[ERROR\] \[Câmera\]/);
+  assert.match(d.getElementById('master-log-content').textContent,/transform exploded/);
+  assert.equal(d.getElementById('master-logs-dialog').hasAttribute('open'),true);
+});
+
+test('live progress updates module and overall status without applying via the UI itself',()=>{
+  const {w,d,requests}=setup();w.masterProgress({status:'running',message:'Analisando arquivos',currentModuleId:'camera',completed:2,total:8,modules:[{id:'camera',status:'running',message:'Aplicando'}]});
+  assert.equal(d.getElementById('master-operation-status').dataset.state,'running');
+  assert.match(d.getElementById('master-operation-status').textContent,/2\/8/);
+  assert.equal(d.querySelector('[data-patch="camera"]').dataset.state,'running');
+  assert.equal(requests.filter(r=>r.command==='apply').length,0);
+});
+
 test('interrupted operation without backup requires verified-original acknowledgement',()=>{
   const {w,d,requests}=setup();w.masterReceive({ok:true,indexPath:'index',interrupted:true,backupExists:false});
   assert.equal(d.getElementById('master-recovery').hidden,false);
@@ -110,6 +148,7 @@ test('monitor activation never claims a connected game',()=>{
 test('explicit migrated mode loads applied choices without writing or starting monitor',()=>{
   const {w,d,requests}=setup();w.masterReceive({ok:true,indexPath:'index',applied:{patches:[{id:'camera',settings:{zoom:2.4}}]}},true);
   assert.equal(d.querySelector('[data-patch="camera"] input').checked,true);
+  assert.equal(d.querySelector('[data-patch="camera"]').dataset.state,'applied');
   assert.equal(d.getElementById('master-load-migrated').hidden,false);
   assert.equal(requests.filter(r=>r.command==='apply'||r.method==='MasterEnableMonitor').length,0);
   d.getElementById('master-load-migrated').click();assert.equal(requests.at(-1).command,'migration-profile');

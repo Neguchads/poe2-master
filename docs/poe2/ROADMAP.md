@@ -12,6 +12,9 @@ Goal: one Redux-inspired application for tiny-compatible patch options, PoeRedux
 - [x] Block automation on stale/disconnected/paused snapshots and unreadable flask data.
 - [x] 44 engine tests + 10 integration/recovery tests + 8 automation/API safety cases + 3 binding cases + async bridge contract + 9 DOM cases.
 - [x] Live WebView2 UI: catalog/status, all OFF, color editor and same-window PoEformance panels. No game attach or writes during validation.
+- [x] Per-module patch progress, success/failure descriptions and a safe Logs viewer below the launcher footer.
+- [x] Blue untouched, red pending, green confirmed-applied and yellow failed/unconfirmed card states.
+- [x] Match the in-game panel to the launcher's graphite/blue theme; allow imported decimal settings without step-mismatch validation.
 - [x] Package/build/install/removal instructions and reproducible verification script. Local test package installed separately with desktop shortcut.
 - [x] First review findings addressed: safe interrupted recovery, immediately loadable applied state, truthful monitor activation, startup bridge initialization.
 - [x] Draft PR #1 and required code review; three findings corrected and re-reviewed at 9caa434 with no new blockers. Keep draft for real-game acceptance below.

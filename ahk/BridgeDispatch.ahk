@@ -19,6 +19,8 @@ _DispatchBridgeCall(method, args)
         case "MasterCommand":
             if (args.Length >= 1)
                 SetTimer(() => MasterCommand(args[1]), -1)
+        case "MasterLogs":
+            SetTimer(MasterReadLogs, -1)
         case "MasterEnableMonitor":
             SetTimer(MasterEnableMonitor, -1)
         case "PageReady":

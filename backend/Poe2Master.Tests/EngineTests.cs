@@ -157,4 +157,82 @@ public class EngineTests
         Assert.Equal(files, game.ReadAll());
         Assert.False(BackupStore.HasBackup(PoeGame.PoE2));
     }
+
+    [Fact]
+    public void PatchTransformFailureIdentifiesTheModule()
+    {
+        using var game = new SyntheticGame(new Dictionary<string, byte[]> { ["test-target.txt"] = [1, 2, 3] });
+        var failedModule = "";
+        var error = Assert.Throws<InvalidDataException>(() => game.Use(index => PatchRunner.Run(index,
+            [new ThrowingPatch()], PoeGame.PoE2, patchFailed: (id, _) => failedModule = id)));
+        Assert.Equal("test-failure", failedModule);
+        Assert.Equal("test-failure", error.Data["moduleId"]);
+        Assert.Equal("transform exploded", error.Message);
+    }
+
+    [Fact]
+    public void OperationJournalReportsModuleStatesWithoutLoggingSettingsOrInstallPath()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "poe2-journal-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        const string privatePath = "C:\\Users\\Example\\PoE2\\Bundles2\\_.index.bin";
+        var journal = new OperationJournal(directory);
+        journal.Start(new Request("apply", privatePath, [new("camera", new JsonObject { ["zoom"] = 9.5 })]));
+        journal.Progress.Report(new(PatchStage.Patching, 1, 2, "camera"));
+        var outcome = journal.Complete([new("camera", "success", "Patch aplicado e estado salvo.")]);
+
+        Assert.Equal("success", outcome.Status);
+        Assert.Equal("success", Assert.Single(outcome.Modules).Status);
+        Assert.True(File.Exists(Path.Combine(directory, "progress.json")));
+        var progress = JsonNode.Parse(File.ReadAllText(Path.Combine(directory, "progress.json")))!;
+        Assert.Equal("success", progress["status"]!.GetValue<string>());
+        var log = File.ReadAllText(outcome.LogPath);
+        Assert.Contains("camera", log);
+        Assert.DoesNotContain(privatePath, log);
+        Assert.DoesNotContain("9.5", log);
+    }
+
+    [Fact]
+    public void OperationJournalMarksTheFailedModuleAndAbortsUnconfirmedModules()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "poe2-journal-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        var journal = new OperationJournal(directory);
+        var requested = new[] { new Selection("camera"), new Selection("minimap") };
+        const string privatePath = "C:\\Users\\Example\\PoE2\\Bundles2\\_.index.bin";
+        journal.Start(new Request("apply", privatePath, requested));
+        var error = new InvalidDataException(privatePath + " was unreadable") { Data = { ["moduleId"] = "camera" } };
+        var outcome = journal.Fail(error, requested);
+
+        Assert.Equal("camera", outcome.FailedModule);
+        Assert.Equal("error", outcome.Modules.Single(m => m.Id == "camera").Status);
+        Assert.Equal("aborted", outcome.Modules.Single(m => m.Id == "minimap").Status);
+        var progress = JsonNode.Parse(File.ReadAllText(Path.Combine(directory, "progress.json")))!;
+        Assert.Equal("error", progress["status"]!.GetValue<string>());
+        var events = File.ReadLines(outcome.LogPath).Select(line => JsonNode.Parse(line)!["message"]!.GetValue<string>()).ToArray();
+        Assert.Contains(events, message => message.Contains("[instalação do jogo]", StringComparison.Ordinal));
+        Assert.DoesNotContain(events, message => message.Contains(privatePath, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void RestoreJournalListsPreviouslyAppliedModulesInsteadOfCurrentSelection()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "poe2-journal-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        var journal = new OperationJournal(directory);
+        journal.Start(new Request("restore", "index", [new("camera")]));
+        journal.IncludePreviouslyApplied([new("minimap")]);
+        var outcome = journal.Complete([new("minimap", "success", "Original restaurado.")]);
+        Assert.Equal("success", outcome.Status);
+        Assert.Equal("minimap", Assert.Single(outcome.Modules).Id);
+    }
+
+    private sealed class ThrowingPatch : IPatch
+    {
+        public string Id => "test-failure";
+        public string Name => "Test failure";
+        public string Description => "Throws in a file transform.";
+        public void Collect(LibBundle3.Nodes.DirectoryNode root, PatchPlan plan) =>
+            plan.Add(root.Children.OfType<LibBundle3.Nodes.FileNode>().Single(), _ => throw new InvalidDataException("transform exploded"));
+    }
 }

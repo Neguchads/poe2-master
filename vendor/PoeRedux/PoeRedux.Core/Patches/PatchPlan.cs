@@ -47,12 +47,23 @@ public sealed class PlannedFile(FileRecord record)
     /// every patch whose transform changed the content. Runs on several threads at once: it only ever sets entries.
     /// </summary>
     /// <returns>The final content, or <see langword="null"/> if it is byte-for-byte the same as <paramref name="original"/>.</returns>
-    public byte[]? Apply(byte[] original, bool[]? changed = null)
+    public byte[]? Apply(byte[] original, bool[]? changed = null, Action<int>? patchStarted = null, Action<int, Exception>? patchFailed = null)
     {
         var current = original;
         foreach (var (transform, patch) in Transforms)
         {
-            if (transform(current) is not { } result || result.AsSpan().SequenceEqual(current))
+            patchStarted?.Invoke(patch);
+            byte[]? result;
+            try
+            {
+                result = transform(current);
+            }
+            catch (Exception error)
+            {
+                patchFailed?.Invoke(patch, error);
+                throw;
+            }
+            if (result is null || result.AsSpan().SequenceEqual(current))
                 continue;
             current = result;
             if (changed is not null)

@@ -14,7 +14,7 @@ public enum PatchStage
     Saving,
 }
 
-public readonly record struct PatchProgress(PatchStage Stage, int Done, int Total);
+public readonly record struct PatchProgress(PatchStage Stage, int Done, int Total, string? ModuleId = null);
 
 /// <param name="FilesChecked">Files read: the ones the selected patches target and the ones an earlier apply changed.</param>
 /// <param name="FilesWritten">Files written to the game: patched, or put back to their original.</param>
@@ -92,7 +92,8 @@ public static class PatchRunner
         return result;
     }
 
-    public static PatchResult Run(LibBundle3.Index index, IReadOnlyList<IPatch> patches, PoeGame game, IProgress<PatchProgress>? progress = null)
+    public static PatchResult Run(LibBundle3.Index index, IReadOnlyList<IPatch> patches, PoeGame game,
+        IProgress<PatchProgress>? progress = null, Action<string, Exception>? patchFailed = null)
     {
         progress?.Report(new(PatchStage.Preparing, 0, 0));
 
@@ -102,7 +103,14 @@ public static class PatchRunner
         for (var i = 0; i < patches.Count; i++)
         {
             plan.Patch = i;
-            patches[i].Collect(root!, plan);
+            progress?.Report(new(PatchStage.Preparing, i, patches.Count, patches[i].Id));
+            try { patches[i].Collect(root!, plan); }
+            catch (Exception error)
+            {
+                error.Data["moduleId"] = patches[i].Id;
+                patchFailed?.Invoke(patches[i].Id, error);
+                throw;
+            }
         }
         // Set while the files are patched, for each patch that changed one; transforms work on the originals, so a
         // patch that changes nothing found nothing to change.
@@ -119,7 +127,8 @@ public static class PatchRunner
                     work.Add(new Work(path, record, null));
             }
 
-            ReadAndDecide(work, store, changed, progress);
+            var announced = new System.Collections.Concurrent.ConcurrentDictionary<int, byte>();
+            ReadAndDecide(work, store, changed, progress, patches, announced, patchFailed);
 
             var toWrite = work.Where(w => w.Outcome is Outcome.Write or Outcome.Restore).ToList();
             using var session = store.BeginSession();
@@ -194,7 +203,9 @@ public static class PatchRunner
     /// Decides what happens to one file, given its current bytes. Runs on worker threads and only changes
     /// <paramref name="item"/>; reading originals from the backup is thread-safe.
     /// </summary>
-    private static void Decide(Work item, byte[] current, BackupStore store, bool[] changed)
+    private static void Decide(Work item, byte[] current, BackupStore store, bool[] changed,
+        IReadOnlyList<IPatch> patches, System.Collections.Concurrent.ConcurrentDictionary<int, byte> announced,
+        Action<string, Exception>? patchFailed, IProgress<PatchProgress>? progress, int done, int total)
     {
         var path = item.Path;
         var entry = store.Find(path);
@@ -240,7 +251,18 @@ public static class PatchRunner
             entry = null;
         }
 
-        var result = item.Planned?.Apply(source, changed) ?? source;
+        var result = item.Planned?.Apply(source, changed,
+            patchIndex =>
+            {
+                if (announced.TryAdd(patchIndex, 0))
+                    progress?.Report(new(PatchStage.Patching, done, total, patches[patchIndex].Id));
+            },
+            (patchIndex, error) =>
+            {
+                var id = patches[patchIndex].Id;
+                error.Data["moduleId"] = id;
+                patchFailed?.Invoke(id, error);
+            }) ?? source;
         if (result.AsSpan().SequenceEqual(current))
         {
             item.Outcome = Outcome.Unchanged;
@@ -262,14 +284,16 @@ public static class PatchRunner
             item.NewOriginal = current;
     }
 
-    private static void ReadAndDecide(List<Work> work, BackupStore store, bool[] changed, IProgress<PatchProgress>? progress)
+    private static void ReadAndDecide(List<Work> work, BackupStore store, bool[] changed, IProgress<PatchProgress>? progress,
+        IReadOnlyList<IPatch> patches, System.Collections.Concurrent.ConcurrentDictionary<int, byte> announced,
+        Action<string, Exception>? patchFailed)
     {
         var done = 0;
         progress?.Report(new(PatchStage.Patching, 0, work.Count));
         ReadFiles(work.Select(w => w.Record).ToList(), (i, current) =>
         {
-            Decide(work[i], current, store, changed);
             var count = Interlocked.Increment(ref done);
+            Decide(work[i], current, store, changed, patches, announced, patchFailed, progress, count, work.Count);
             if (count % ProgressStep == 0 || count == work.Count)
                 progress?.Report(new(PatchStage.Patching, count, work.Count));
         });

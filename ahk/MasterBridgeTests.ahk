@@ -29,6 +29,22 @@ try
         throw Error("Backend catalog timed out")
     if !InStr(g_bridgeResult, '"ok": true') || !InStr(g_bridgeResult, '"camera"')
         throw Error("Backend catalog result was not returned: " g_bridgeResult)
+    testLogDir := EnvGet("LOCALAPPDATA") "\poe2-master\jobs\bridge-test-" A_TickCount
+    DirCreate(testLogDir)
+    g_masterLastLog := testLogDir "\operation.jsonl"
+    FileAppend('{"level":"error","moduleId":"camera","message":"transform failed"}`n', g_masterLastLog, "UTF-8-RAW")
+    MasterReadLogs()
+    if !InStr(g_bridgeResult, "masterLogsReceive") || !InStr(g_bridgeResult, "moduleId")
+        throw Error("Logs viewer did not read the internally selected operation journal: " g_bridgeResult)
+    DirDelete(testLogDir, 1)
+    progressPath := A_Temp "\poe2-master-progress-" A_TickCount ".json"
+    FileAppend('{"status":"running","message":"module progress"}', progressPath, "UTF-8-RAW")
+    g_masterJob := Map("pid", DllCall("GetCurrentProcessId"), "progress", progressPath, "lastProgress", "", "output", "", "directory", A_Temp)
+    MasterPoll()
+    if !InStr(g_bridgeResult, "masterProgress(JSON.parse(") || !InStr(g_bridgeResult, "module progress")
+        throw Error("Live JSON progress was not delivered safely: " g_bridgeResult)
+    g_masterJob := 0
+    FileDelete(progressPath)
     g_launcherOnly := true
     g_updatesPaused := true
     g_autoPilotEnabled := true
