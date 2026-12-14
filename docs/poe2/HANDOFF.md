@@ -1,22 +1,22 @@
 # Handoff — 2026-12-14
 
-## Update — 2026-12-14: branch consolidation and radar state bridge
+## Update — 2026-12-14: branch consolidation complete and radar state bridge
 
-Goal: consolidate the repository and GitHub to three permanent branches (`main`, `development`, `tests`) and integrate all open PRs into `development`.
+Goal completed: integrate the open work into `development` and leave exactly three permanent branches locally and on GitHub: `main`, `development`, and `tests`.
 
-Current checkout: `C:\Users\Desktop\.codex\worktrees\portable-ptbr\poe2-master`, branch `feature/portable-ptbr-panel`; merge in progress with `feature/radar-panel-integration` (`MERGE_HEAD=edc4ebcb6912ff7897738c81261789c0aea69698`). `B:\Mods\POE2` is clean on the radar integration branch; `D:\IA\Projects\poe2-master` is clean on `master`. Do not delete or move these worktrees until the feature merge is committed and all PR commits are integrated.
+Active project checkout: `B:\Mods\POE2`, branch `development`, clean and tracking `origin/development`. The other preserved worktrees are `D:\IA\Projects\poe2-master` on `main` (`86d14aa`) and `C:\Users\Desktop\.codex\worktrees\portable-ptbr\poe2-master` on `tests`. All three branches/worktrees track their intended remotes and are clean after consolidation.
 
-PR #1 is merged. PR #2 remains a draft and GitHub's existing check is red on the previously pushed head; push the locally verified merge and wait for its new check. Current GitHub branch names are `master`, `development`, and `feature/portable-ptbr-panel`; `development` is not the default. The temporary radar branch exists only locally. After PR #2 is merged, set the default to `main`, create `tests` from the updated `development`, then delete obsolete/temporary branches and worktrees after confirming clean status and integrated commits.
+PR #1 and PR #2 are merged into `development`; PR #2 squash commit is `7f16636`. Its tested head was `cf69594` and GitHub CI `contracts-and-ui` passed. GitHub default is `main` at `86d14aa`; `development` contains the merged work, and `tests` is kept aligned with `development`. The remote `master` and feature branches and the local `feature/radar-panel-integration` / `feature/portable-ptbr-panel` refs were removed only after verifying the PR tree matched `development` exactly and `edc4ebc` was an ancestor of the reviewed PR head. `origin/HEAD` points to `origin/main`.
 
-Fixes in the current uncommitted merge: removed the duplicate `MasterJobsPath()` from the staged result, repaired two malformed JavaScript comments, and forwarded `data.overlay` in `updateDebugPanels()` to `masterUpdateOverlayState()` so radar context hints reflect live AHK state. Added a regression check for that route. Independent reviewer confirmed no AutoPilot/AutoFlask activation from quick setup and ran 17 portable tests; final review of the staged diff is pending.
+Fixes included in `development`: removed the duplicate `MasterJobsPath()`, repaired malformed JavaScript comments, and forwarded `data.overlay` in `updateDebugPanels()` to `masterUpdateOverlayState()` so radar context hints reflect live AHK state. A regression test covers the route. Independent review approved the staged diff without P1/P2 blockers; quick setup does not activate AutoPilot/AutoFlask.
 
 Verification on current source in the feature worktree: `scripts/verify-launcher.ps1` passed (45 engine, 19 backend, 3 binding, 8 automation safety, 31 UI, AHK bridge/window checks, whitespace). The changed HTML inline JavaScript passed parser validation. No game patch, restore, monitor, or in-game radar test was performed. Serena MCP was unavailable (transport closed); used focused `rg` navigation as fallback.
 
-Next: stage intended files and inspect the complete index; obtain independent reviewer sign-off on that staged diff; commit the resolved merge, push the PR head, update its description with verification and limitations, and wait for green CI before squash-merging to `development`. Then consolidate branches/worktrees and finish the log below.
+Next: user can test the radar inside a combat area. Enter the area, open the large map with Tab, then confirm enemy/boss/chest markers and context hints. Keep AutoPilot and AutoFlask off. No patch, restore, monitor activation, or in-game marker test was performed during this consolidation task.
 
 ## Verification log
 
-See local-only `logs/verification/2026-12-14-branch-consolidation/verification.md` for exact commands, scenarios, and branch inventory. Update it after GitHub merge and branch cleanup.
+See local-only `logs/verification/2026-12-14-branch-consolidation/verification.md` for exact commands, scenarios, merged PR evidence, and final branch/worktree inventory.
 
 ---
 
