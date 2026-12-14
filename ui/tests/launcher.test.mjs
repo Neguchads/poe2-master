@@ -14,31 +14,71 @@ const executable=process.env.POE2_BACKEND||join(root,'backend/publish/Poe2Master
 const result=spawnSync(executable,[join(job,'request.json'),join(job,'result.json')],{encoding:'utf8'});
 assert.equal(result.status,0,result.stderr||result.error?.message);
 const catalog=JSON.parse(readFileSync(join(job,'result.json'),'utf8'));
+const gamePanelHtml=readFileSync(join(root,'ui/index.html'),'utf8');
+const translator=readFileSync(join(root,'ui/pt-br-secondary-menu.js'),'utf8');
 
 // Uses the real backend catalog, but captures all mutation requests. These UI
 // tests never open or change game bundles and do not attach to the game.
 function setup(){
-  const dom=new JSDOM('<body><div id="topbar"><div id="cat-bar-left"></div></div><div id="content"></div></body>',{runScripts:'outside-only',url:'https://ahk.localhost/ui/index.html'});
-  const w=dom.window,requests=[];
-  Object.assign(w,{tabCategory:{},lastTabPerCategory:{},switchCategory:()=>{},headerDragStart:()=>{},headerDblClick:()=>{},ahkCall:(method,payload)=>requests.push({method,...(payload?JSON.parse(payload):{})})});
+  const targetIds=['tog-radar','tog-maphack','rf-normal','rf-rare','rf-boss','rf-chests','ef-enemy','ef-chest','lt-enabled'];
+  const targets=targetIds.map(id=>`<input id="${id}" type="checkbox">`).join('');
+  const dom=new JSDOM(`<body><div id="topbar"><div id="cat-bar-left"></div></div><div id="content"></div>${targets}</body>`,{runScripts:'outside-only',url:'https://ahk.localhost/ui/index.html'});
+  const w=dom.window,requests=[],routes=[];
+  Object.assign(w,{tabCategory:{},lastTabPerCategory:{},switchCategory:category=>routes.push(category),switchConfigSubTab:name=>routes.push('config:'+name),headerDragStart:()=>{},headerDblClick:()=>{},ahkCall:(method,payload)=>requests.push({method,...(payload?JSON.parse(payload):{})})});
+  const targetMethods={'tog-radar':['ToggleRadar'],'tog-maphack':['ToggleMapHack'],'rf-normal':['SetRadarFilter','normal'],'rf-rare':['SetRadarFilter','rare'],'rf-boss':['SetRadarFilter','boss'],'rf-chests':['SetRadarFilter','chests'],'ef-enemy':['SetEntityFilter','enemy'],'ef-chest':['SetEntityFilter','chest'],'lt-enabled':['SetLootConfig','enabled']};
+  for(const id of targetIds)w.document.getElementById(id).addEventListener('change',event=>{const [method,arg]=targetMethods[id];requests.push({method,args:arg?[arg,event.target.checked]:[event.target.checked]});});
+  w.eval(translator);
   w.eval(readFileSync(join(root,'ui/master-launcher.js'),'utf8'));
   assert.equal(requests[0].command,'catalog');
   w.masterReceive(catalog);
   w.masterReceive({ok:true,indexPath:'C:\\PoE2\\Bundles2\\_.index.bin',gameRunning:false,backupExists:false});
-  return {w,d:w.document,requests};
+  return {w,d:w.document,requests,routes};
 }
 
+test('main Patches window controls minimize, hide to tray and open settings, including while busy',()=>{
+  const {d,requests,routes}=setup();
+  d.getElementById('master-apply').click();
+  for(const id of ['master-minimize','master-tray','master-settings','master-close'])assert.equal(d.getElementById(id).disabled,false);
+  d.getElementById('master-minimize').click();
+  d.getElementById('master-tray').click();
+  d.getElementById('master-settings').click();
+  d.getElementById('master-close').click();
+  assert.deepEqual(requests.filter(r=>['WinMinimize','WinHideToTray'].includes(r.method)).map(r=>r.method),['WinMinimize','WinHideToTray']);
+  assert.equal(requests.filter(r=>r.method==='WinClose').length,1);
+  assert.equal(routes.at(-1),'config');
+  assert.equal(d.body.classList.contains('master-home'),false);
+  assert.equal(d.body.classList.contains('master-game-theme'),true);
+});
+
 test('all options start disabled and navigation never applies patches',()=>{
-  const {d,requests}=setup();
+  const {d,requests,routes}=setup();
   assert.equal(d.querySelectorAll('.master-card input:checked').length,0);
   assert.equal(d.querySelectorAll('.master-card').length,catalog.patches.length);
   assert.equal(d.getElementById('master-apply').textContent,'Aplicar 0 patches');
-  assert.equal(d.getElementById('master-advanced').textContent,'Painel do jogo');
+  assert.equal(d.getElementById('master-advanced').textContent,'Automação');
   assert.equal(d.querySelector('.master-brand img').getAttribute('src'),'master-icon.svg');
   assert.equal(d.querySelector('[data-patch="camera"]').dataset.state,'clean');
   assert.equal(d.querySelector('[data-patch="camera"] .master-module-state').dataset.state,'clean');
+  const descriptions={
+    minimap:'Revela todo o minimapa desde o início',
+    'color-mods':'Colorir modificadores de mapas por grupo',
+    'monster-icons':'Exibe monstros no minimapa',
+    'monster-hp':'Exibe a barra de vida de todos os monstros',
+    'compact-mod-lines':'Adapta os rótulos de afixos e compacta o nível dos itens (cliente em inglês).',
+    environment:'Remove neblina, chuva, nuvens e efeitos climáticos',light:'Remove luz do sol, do personagem e reflexos',
+    shadow:'Remove as sombras','post-process':'Remove bordas escuras, desfoque e tela acinzentada',
+    delirium:'Remove a neblina e as cinzas do Delirium',corpse:'Cadáveres desaparecem um segundo após a morte',
+    'loading-screen':'Remove imagem e dica da tela de carregamento',particles:'Remove os efeitos de partículas',
+    effects:'Remove efeitos de habilidades, bônus e monstros',mtx:'Remove os efeitos cosméticos da loja',
+    'black-screen':'Tela preta no jogo; opção experimental',
+    'skill-sounds':'Reduz sons selecionados; mantém música, diálogos, inicialização e sons protegidos.',
+    'monster-sounds':'Reduz sons selecionados; mantém música, diálogos, inicialização e sons protegidos.',
+    'disable-sounds':'Reduz sons selecionados; mantém música, diálogos, inicialização e sons protegidos.',
+  };
+  for(const [id,description] of Object.entries(descriptions))assert.equal(d.querySelector(`[data-patch="${id}"] p`)?.textContent,description,id);
   d.getElementById('master-advanced').click();
   assert.ok(d.body.classList.contains('master-game-theme'));
+  assert.deepEqual(routes.slice(-2),['config','config:automation']);
   d.getElementById('master-return').click();
   assert.ok(!d.body.classList.contains('master-game-theme'));
   assert.equal(requests.filter(r=>r.command==='apply'||r.method==='MasterEnableMonitor').length,0);
@@ -82,6 +122,35 @@ test('presets change selection without writing and can reset everything',()=>{
 test('monitor starts only through its explicit button',()=>{
   const {d,requests}=setup();assert.equal(requests.filter(r=>r.method==='MasterEnableMonitor').length,0);
   d.getElementById('master-monitor').click();assert.equal(requests.filter(r=>r.method==='MasterEnableMonitor').length,1);
+});
+
+test('game panel starts the read-only radar preset, reports map readiness and keeps quick filters independent',()=>{
+  const {w,d,requests}=setup();
+  const header={poeRunning:true,isConnected:false,connected:false,paused:false,radarEnabled:false,mapHack:false,radar:{normal:false,rare:false,boss:false,chests:false},entityFilter:{enemy:false,chest:false},loot:{enabled:false}};
+  assert.match(d.getElementById('master-live-status').textContent,/Desligado/);
+  d.getElementById('master-live-enable').click();
+  assert.equal(requests.filter(r=>r.method==='MasterEnableMonitor').length,1);
+  for(const method of ['ToggleRadar','ToggleMapHack'])assert.equal(requests.filter(r=>r.method===method).length,1,method);
+  for(const group of ['enemy','chest'])assert.ok(requests.some(r=>r.method==='SetEntityFilter'&&r.args[0]===group&&r.args[1]===true),group);
+  for(const filter of ['normal','rare','boss','chests'])assert.ok(requests.some(r=>r.method==='SetRadarFilter'&&r.args[0]===filter&&r.args[1]===true),filter);
+  assert.ok(requests.some(r=>r.method==='SetLootConfig'&&r.args[0]==='enabled'&&r.args[1]===true));
+  w.masterSyncQuickToggles(header);
+  assert.match(d.getElementById('master-live-status').textContent,/aguardando conexão/);
+  Object.assign(header,{isConnected:true,connected:true,radarEnabled:true,mapHack:true,radar:{normal:true,rare:true,boss:true,chests:true},entityFilter:{enemy:true,chest:true},loot:{enabled:true}});
+  w.masterSyncQuickToggles(header);
+  w.masterUpdateOverlayState({allowed:false,largeMapOpen:false,hideReason:''});
+  assert.match(d.getElementById('master-live-hint').textContent,/Pressione Tab/);
+
+  d.querySelector('[data-master-quick="chests"]').click();
+  d.querySelector('[data-master-quick="enemies"]').click();
+  d.querySelector('[data-master-quick="loot"]').click();
+  d.querySelector('[data-master-quick="map"]').click();
+  assert.ok(requests.some(r=>r.method==='SetRadarFilter'&&r.args[0]==='chests'&&r.args[1]===false));
+  assert.ok(requests.some(r=>r.method==='SetLootConfig'&&r.args[0]==='enabled'&&r.args[1]===false));
+  assert.equal(requests.filter(r=>r.method==='ToggleMapHack').length,2);
+  d.getElementById('ef-enemy').checked=false;
+  d.querySelector('[data-master-quick="enemies"]').click();
+  assert.ok(requests.some(r=>r.method==='SetEntityFilter'&&r.args[0]==='enemy'&&r.args[1]===true));
 });
 
 test('successful Apply immediately updates the explicitly loadable selection',()=>{

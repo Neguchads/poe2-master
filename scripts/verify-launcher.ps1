@@ -31,6 +31,7 @@ try {
     # Publish the exact backend whose catalog the DOM suite consumes.
     & $PSScriptRoot/build-launcher.ps1 -Dotnet $Dotnet -OodlePath $OodlePath
     Invoke-AhkCheck 'ahk/MasterBridgeTests.ahk'
+    Invoke-AhkCheck 'ahk/PanelWindowTests.ahk'
     Push-Location ui
     try {
         & $Npm ci --ignore-scripts --no-audit --no-fund

@@ -82,14 +82,13 @@ public static class PatchRunner
     }
 
     /// <summary>
-    /// Writes every original back, except to files the game replaced since PoE Redux changed them, and deletes
-    /// the backup. Files are found by path hash, so <paramref name="index"/> needs no parsed paths.
+    /// Writes every original back, except to files the game replaced since PoE Redux changed them. The backup
+    /// is retained so a failed or mistaken restore can be recovered manually. Files are found by path hash, so
+    /// <paramref name="index"/> needs no parsed paths.
     /// </summary>
     public static PatchResult Restore(LibBundle3.Index index, PoeGame game, IProgress<PatchProgress>? progress = null)
     {
-        var result = Run(index, [], game, progress);
-        BackupStore.Delete(game);
-        return result;
+        return Run(index, [], game, progress);
     }
 
     public static PatchResult Run(LibBundle3.Index index, IReadOnlyList<IPatch> patches, PoeGame game,
@@ -158,6 +157,8 @@ public static class PatchRunner
             {
                 progress?.Report(new(PatchStage.Saving, 0, 0));
                 index.Save();
+                foreach (var item in work.Where(w => w.Outcome == Outcome.Restore))
+                    store.RecordOriginal(item.Path, item.RestoredHash!);
                 store.KeepLatestWrites();
                 store.Save();
             }
@@ -194,7 +195,7 @@ public static class PatchRunner
                 store.RecordWrite(path, entry, item.WrittenHash!);
                 break;
             case Outcome.Restore:
-                store.RecordOriginal(path, item.RestoredHash!);
+                store.RecordRestorePending(path, item.RestoredHash!);
                 break;
         }
     }
@@ -293,7 +294,12 @@ public static class PatchRunner
         ReadFiles(work.Select(w => w.Record).ToList(), (i, current) =>
         {
             var count = Interlocked.Increment(ref done);
-            Decide(work[i], current, store, changed, patches, announced, patchFailed, progress, count, work.Count);
+            try { Decide(work[i], current, store, changed, patches, announced, patchFailed, progress, count, work.Count); }
+            catch (Exception error)
+            {
+                error.Data["gameFile"] = work[i].Path;
+                throw;
+            }
             if (count % ProgressStep == 0 || count == work.Count)
                 progress?.Report(new(PatchStage.Patching, count, work.Count));
         });
@@ -313,7 +319,14 @@ public static class PatchRunner
         {
             Bundle bundle;
             lock (openLock) // bundle factories, the GGPK one in particular, are not thread-safe
-                bundle = OpenBundle(group.Key);
+            {
+                try { bundle = OpenBundle(group.Key); }
+                catch (Exception error)
+                {
+                    error.Data["bundlePath"] = group.Key.Path;
+                    throw;
+                }
+            }
 
             using (bundle)
             {
@@ -333,7 +346,13 @@ public static class PatchRunner
                         rangeEnd = nextEnd;
                     }
 
-                    var data = bundle.ReadWithoutCache(rangeStart, rangeEnd - rangeStart);
+                    ArraySegment<byte> data;
+                    try { data = bundle.ReadWithoutCache(rangeStart, rangeEnd - rangeStart); }
+                    catch (Exception error)
+                    {
+                        error.Data["bundlePath"] = group.Key.Path;
+                        throw;
+                    }
                     for (var k = start; k < end; k++)
                     {
                         var record = records[items[k]];

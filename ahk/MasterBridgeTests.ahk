@@ -19,6 +19,9 @@ try
     MasterCommand(payload)
     if !IsObject(g_masterJob)
         throw Error("Backend job did not start: " g_bridgeResult)
+    actualJobDirectory := g_masterJob["directory"]
+    if (SubStr(StrLower(actualJobDirectory), 1, StrLen(StrLower(MasterJobsPath()))) != StrLower(MasterJobsPath()))
+        throw Error("Persistent operation files must stay beside the portable launcher")
     actual := FileRead(g_masterJob["directory"] "\request.json", "UTF-8")
     if (actual != payload)
         throw Error("JSON types changed in AHK bridge")
@@ -29,6 +32,7 @@ try
         throw Error("Backend catalog timed out")
     if !InStr(g_bridgeResult, '"ok": true') || !InStr(g_bridgeResult, '"camera"')
         throw Error("Backend catalog result was not returned: " g_bridgeResult)
+    DirDelete(actualJobDirectory, 1)
     logDiscoveryRoot := A_Temp "\poe2-master-log-discovery-" A_TickCount
     oldJob := logDiscoveryRoot "\older-job", newJob := logDiscoveryRoot "\newer-job"
     DirCreate(oldJob), DirCreate(newJob)
@@ -38,7 +42,7 @@ try
     if (MasterFindLastLog(logDiscoveryRoot) != newLog)
         throw Error("Restart log discovery must enumerate job folders and choose the newest journal")
     DirDelete(logDiscoveryRoot, 1)
-    testLogDir := EnvGet("LOCALAPPDATA") "\poe2-master\jobs\bridge-test-" A_TickCount
+    testLogDir := MasterJobsPath() "bridge-test-" A_TickCount
     DirCreate(testLogDir)
     g_masterLastLog := testLogDir "\operation.jsonl"
     FileAppend('{"level":"error","moduleId":"camera","message":"transform failed"}`n', g_masterLastLog, "UTF-8-RAW")

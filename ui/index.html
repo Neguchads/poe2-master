@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt-BR">
 
 <head>
   <meta charset="utf-8">
@@ -93,11 +93,9 @@
       display: flex;
       align-items: flex-start;
       gap: 8px;
-      /* Right padding reserved for the absolutely-positioned wm-btns
-         block (4 × 28px + gaps + a little air — pin/min/max/close).
-         Keeps any pills that wrap onto a second row from sliding
-         under the buttons. */
-      padding: 7px 140px 7px 14px;
+      /* Right padding reserves space for the visible taskbar/tray labels
+         plus maximize and close, so pills never slide under the controls. */
+      padding: 7px 220px 7px 14px;
       background:
         radial-gradient(ellipse 60% 100% at 50% 100%, rgba(200,168,90,0.06), transparent 70%),
         linear-gradient(180deg, #16100a 0%, #1f1610 55%, #14100a 100%);
@@ -628,6 +626,15 @@
       background: rgba(200,168,90,0.10);
       color: var(--codex-gold-hi)
     }
+    .wm-btn.wm-btn-labeled {
+      width: auto;
+      min-width: 64px;
+      padding: 0 6px;
+      gap: 4px;
+      font-size: 10px;
+      white-space: nowrap;
+    }
+    .wm-btn-labeled .wm-icon { font-size: 13px }
 
     /* Cat-bar companion button — lives next to the Config category.
        Same vertical rhythm as .cat (10/11 px padding) so the bottom
@@ -4270,7 +4277,8 @@
     </div>
     </div><!-- /header-pills -->
     <div id="wm-btns">
-      <button class="wm-btn" onclick="ahkCall('WinMinimize')" data-tip="Minimize">&#x2013;</button>
+      <button class="wm-btn wm-btn-labeled" onclick="ahkCall('WinMinimize')" data-tip="Minimizar para a barra de tarefas" aria-label="Minimizar para a barra de tarefas"><span class="wm-icon">&#x2013;</span><span>Minimizar</span></button>
+      <button class="wm-btn wm-btn-labeled" onclick="ahkCall('WinHideToTray')" data-tip="Ocultar na bandeja do sistema" aria-label="Ocultar na bandeja do sistema"><span class="wm-icon">&#x25BE;</span><span>Bandeja</span></button>
       <button class="wm-btn" id="wm-maximize" onclick="ahkCall('WinMaximize')" data-tip="Maximize">&#x25a1;</button>
       <button class="wm-btn wm-close" onclick="ahkCall('WinClose')" data-tip="Close">&#x2715;</button>
     </div>
@@ -4308,11 +4316,11 @@
         </svg><span class="nav-label">Hotkeys</span></div>
     </div>
     <div id="cat-bar-right">
-      <div class="cat" data-cat="config" onclick="switchCategory('config')"><svg viewBox="0 0 24 24">
+      <div class="cat" data-cat="config" onclick="switchCategory('config')" title="Abrir configurações" aria-label="Abrir configurações"><svg viewBox="0 0 24 24">
           <circle cx="12" cy="12" r="3" />
           <path
             d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1.08 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1.08 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1.08z" />
-        </svg><span class="nav-label">Config</span></div>
+        </svg><span class="nav-label">Configurações</span></div>
       <button class="cat-btn" id="wm-aot" onclick="ahkCall('ToggleAlwaysOnTop')" data-tip="Always on top">&#x1F4CC;</button>
     </div>
     <div class="bar-marker cat-marker"></div>
@@ -4413,32 +4421,35 @@
            switchConfigSubTab() instead of switchTab(). This keeps the
            existing category machinery (tabCategory, lastTabPerCategory,
            tree-tab notifications) blissfully unaware of the inner split. -->
+      <span class="subtab-group-label">Principal</span>
       <div class="tab" data-cfgtab="general"    onclick="switchConfigSubTab('general')"><svg viewBox="0 0 24 24">
           <line x1="4" y1="7" x2="20" y2="7" /><line x1="4" y1="12" x2="20" y2="12" /><line x1="4" y1="17" x2="20" y2="17" />
           <circle cx="9" cy="7" r="2" /><circle cx="15" cy="12" r="2" /><circle cx="7" cy="17" r="2" />
-        </svg><span class="nav-label">General</span></div>
+        </svg><span class="nav-label">Geral</span></div>
       <div class="tab" data-cfgtab="automation" onclick="switchConfigSubTab('automation')"><svg viewBox="0 0 24 24">
           <rect x="5" y="8" width="14" height="11" rx="2" /><line x1="12" y1="4" x2="12" y2="8" /><circle cx="12" cy="3" r="1" />
           <circle cx="9.5" cy="13" r="1" /><circle cx="14.5" cy="13" r="1" />
-        </svg><span class="nav-label">Automation</span></div>
+        </svg><span class="nav-label">Automação</span></div>
+      <div class="subtab-divider"></div><span class="subtab-group-label">Interface</span>
       <div class="tab" data-cfgtab="overlay"    onclick="switchConfigSubTab('overlay')"><svg viewBox="0 0 24 24">
           <polygon points="12 3 21 8 12 13 3 8" /><polyline points="3 13 12 18 21 13" />
-        </svg><span class="nav-label">Overlay</span></div>
+        </svg><span class="nav-label">Sobreposição</span></div>
       <div class="tab" data-cfgtab="vitals"     onclick="switchConfigSubTab('vitals')"><svg viewBox="0 0 24 24">
           <path d="M20.8 6.6a5 5 0 0 0-8.8-3 5 5 0 0 0-8.8 3c0 4.5 8.8 10 8.8 10s8.8-5.5 8.8-10z" />
-        </svg><span class="nav-label">Vitals</span></div>
+        </svg><span class="nav-label">Indicadores vitais</span></div>
+      <div class="subtab-divider"></div><span class="subtab-group-label">Avançado</span>
       <div class="tab" data-cfgtab="ggpk"       onclick="switchConfigSubTab('ggpk')"><svg viewBox="0 0 24 24">
           <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
           <polyline points="3.3 7 12 12 20.7 7" /><line x1="12" y1="22" x2="12" y2="12" />
         </svg><span class="nav-label">GGPK</span></div>
       <div class="tab" data-cfgtab="filters"    onclick="switchConfigSubTab('filters')"><svg viewBox="0 0 24 24">
           <polygon points="22 3 2 3 10 12.5 10 19 14 21 14 12.5" />
-        </svg><span class="nav-label">Filters</span></div>
+        </svg><span class="nav-label">Filtros</span></div>
       <div class="tab" data-cfgtab="debug"      onclick="switchConfigSubTab('debug')"><svg viewBox="0 0 24 24">
           <rect x="8" y="6" width="8" height="12" rx="4" /><line x1="12" y1="6" x2="12" y2="3" />
           <line x1="3" y1="9" x2="8" y2="11" /><line x1="3" y1="15" x2="8" y2="14" />
           <line x1="21" y1="9" x2="16" y2="11" /><line x1="21" y1="15" x2="16" y2="14" />
-        </svg><span class="nav-label">Debug</span></div>
+        </svg><span class="nav-label">Diagnóstico</span></div>
       <div class="bar-marker tab-marker"></div>
     </div>
 
@@ -4803,6 +4814,7 @@
          need to know about the inner split. -->
     <div class="tab-panel" id="panel-config">
       <div class="cfg-scroll">
+        <div class="cfg-help">Controles e ajustes são enviados ao aplicativo ao alterá-los e salvos automaticamente. A aba GGPK é uma exceção: exige <b>Aplicar</b> ou <b>Reverter</b> com o PoE2 fechado.</div>
 
         <!-- ════════════════════════════════════════════════════════════
              GENERAL — status, overview, master toggles, action buttons
@@ -5303,6 +5315,7 @@
                     checked><span class="toggle-slider"></span></label>
               </div>
               <div class="cfg-help">Reveals the entire minimap. Two implementations — pick whichever fits your workflow.</div>
+              <div class="cfg-help">Para aplicar a alteração GGPK, feche o PoE2 e clique em <b>Aplicar</b>. O aplicativo cria um backup; <b>Reverter</b> restaura os arquivos originais.</div>
 
               <div class="cfg-row"><span class="cfg-label">Walkable Grid (debug)</span>
                 <label class="toggle"><input type="checkbox" id="tog-walkgrid" onchange="ahkCall('ToggleWalkGrid')"
@@ -6030,7 +6043,7 @@
   </div><!-- /content -->
 
   <!-- STATUS BAR -->
-  <div id="status-bar"><span id="status-left">Initializing…</span><span id="status-right"></span></div>
+  <div id="status-bar"><span id="status-left">Inicializando…</span><span id="status-right"></span></div>
 
   <!-- PoE2 patch-update notice (Codex-styled; populated via showPatchUpdate) -->
   <div id="patch-modal" role="dialog" aria-modal="true" onclick="if(event.target===this)closePatchUpdate()">
@@ -6415,6 +6428,7 @@
       // Tell AHK so the choice survives a restart. Bridge is a no-op if
       // the handler doesn't exist yet (graceful degradation during dev).
       try { ahkCall('SetConfigSubTab', name); } catch (e) {}
+      if (window.poE2TranslateActiveView) window.poE2TranslateActiveView();
     }
     // Which sub-tab to activate when the user clicks a category header.
     // Remembered per-category so navigating away and back returns to the
@@ -6755,6 +6769,7 @@
       // back from another tab.
       if (key === 'config')
         switchConfigSubTab(activeConfigSubTab);
+      if (window.poE2TranslateActiveView) window.poE2TranslateActiveView();
     }
 
     // AHK-bridge calls + one-time loaders fired on tab activation. Split out so
@@ -7050,9 +7065,11 @@
       if (osBox) osBox.checked = !!hkOneShot;
       if (!hkConfig.length) {
         root.innerHTML = '<div class="hk-empty">No hotkey groups yet. Click “+ Add Group”.</div>';
+        if (window.poE2TranslateElement) window.poE2TranslateElement(root);
         return;
       }
       root.innerHTML = hkConfig.map((g, gi) => hkRenderGroup(g, gi)).join('');
+      if (window.poE2TranslateElement) window.poE2TranslateElement(root);
     }
 
     function hkRenderGroup(g, gi) {
@@ -8703,13 +8720,13 @@
       if (pillConn && pillConnText) {
         const conn = d.connected === true || d.connected === 'true';
         pillConn.className = 'pill ' + (conn ? 'connected' : 'disconnected');
-        pillConnText.textContent = conn ? 'Connected' : 'Disconnected';
+        pillConnText.textContent = conn ? 'Conectado' : 'Desconectado';
       }
       const pillDebug = document.getElementById('pill-debug');
       if (pillDebug) {
         const on = d.debug === true || d.debug === 'true';
         pillDebug.className = 'pill clickable ' + (on ? 'active' : 'inactive');
-        document.getElementById('pill-debug-text').textContent = 'Debug ' + (on ? 'ON' : 'OFF');
+        document.getElementById('pill-debug-text').textContent = 'Diagnóstico ' + (on ? 'ATIVO' : 'DESATIVADO');
       }
       const pillPause = document.getElementById('pill-updates');
       if (pillPause) {
@@ -8718,13 +8735,13 @@
         // can't masquerade as a quiet "off" pill; Live stays in the
         // standard active gold.
         pillPause.className = 'pill clickable ' + (paused ? 'paused' : 'active');
-        document.getElementById('pill-updates-text').textContent = paused ? 'Paused' : 'Live';
+        document.getElementById('pill-updates-text').textContent = paused ? 'Pausado' : 'Ao vivo';
       }
       const pillFlask = document.getElementById('pill-flask');
       if (pillFlask) {
         const on = d.autoFlask === true || d.autoFlask === 'true';
         pillFlask.className = 'pill clickable ' + (on ? 'active' : 'inactive');
-        document.getElementById('pill-flask-text').textContent = 'AutoFlask ' + (on ? 'ON' : 'OFF');
+        document.getElementById('pill-flask-text').textContent = 'Poções ' + (on ? 'ATIVAS' : 'DESATIVADAS');
       }
       // Unified AutoPilot pill — replaces the previous separate Combat + Explore
       // pills. State is a 3-state badge: idle / combat (⚔) / explore + %.
@@ -8735,31 +8752,31 @@
         const pct = d.explorePct !== undefined ? parseFloat(d.explorePct).toFixed(0) : '0';
         const hk = d.combatHotkey || 'F10';
         let label, cls;
-        if (!on) { label = 'AutoPilot OFF'; cls = 'inactive'; }
-        else if (state === 'combat') { label = 'AutoPilot ⚔'; cls = 'warning'; }
-        else if (state === 'explore') { label = 'AutoPilot ' + pct + '%'; cls = 'active'; }
-        else { label = 'AutoPilot ON'; cls = 'active'; }
+        if (!on) { label = 'Automação desativada'; cls = 'inactive'; }
+        else if (state === 'combat') { label = 'Automação ⚔'; cls = 'warning'; }
+        else if (state === 'explore') { label = 'Exploração ' + pct + '%'; cls = 'active'; }
+        else { label = 'Automação ativa'; cls = 'active'; }
         pillAp.className = 'pill clickable ' + cls;
-        pillAp.setAttribute('data-tip', 'Toggle AutoPilot (' + hk + ') — unified explore + combat');
+        pillAp.setAttribute('data-tip', 'Alternar piloto automático (' + hk + ') — exploração e combate');
         document.getElementById('pill-autopilot-text').textContent = label;
       }
       const pillRadar = document.getElementById('pill-radar');
       if (pillRadar) {
         const on = d.radarEnabled !== false && d.radarEnabled !== 'false';
         pillRadar.className = 'pill clickable ' + (on ? 'active' : 'inactive');
-        document.getElementById('pill-radar-text').textContent = 'Radar ' + (on ? 'ON' : 'OFF');
+        document.getElementById('pill-radar-text').textContent = 'Radar ' + (on ? 'ATIVO' : 'DESATIVADO');
       }
       const pillHud = document.getElementById('pill-hud');
       if (pillHud) {
         const on = d.playerHud !== false && d.playerHud !== 'false';
         pillHud.className = 'pill clickable ' + (on ? 'active' : 'inactive');
-        document.getElementById('pill-hud-text').textContent = 'HUD ' + (on ? 'ON' : 'OFF');
+        document.getElementById('pill-hud-text').textContent = 'Indicadores ' + (on ? 'ATIVOS' : 'DESATIVADOS');
       }
       const pillAtlas = document.getElementById('pill-atlas');
       if (pillAtlas) {
         const on = d.atlasOverlay === true || d.atlasOverlay === 'true';
         pillAtlas.className = 'pill clickable ' + (on ? 'active' : 'inactive');
-        document.getElementById('pill-atlas-text').textContent = 'Atlas ' + (on ? 'ON' : 'OFF');
+        document.getElementById('pill-atlas-text').textContent = 'Atlas ' + (on ? 'ATIVO' : 'DESATIVADO');
       }
       // Overlay visibility scope pill — gold/active when overlays are restricted
       // to the PoE2 window only; inactive when they also follow our tool's focus.
@@ -8768,10 +8785,10 @@
         const poeOnly = d.overlayPoeOnly === true || d.overlayPoeOnly === 'true';
         pillOlScope.className = 'pill clickable ' + (poeOnly ? 'active' : 'inactive');
         document.getElementById('pill-overlay-scope-text').textContent =
-          'Overlay: ' + (poeOnly ? 'Game only' : 'Game+Tool');
+          'Sobreposição: ' + (poeOnly ? 'Somente jogo' : 'Jogo + aplicativo');
         pillOlScope.setAttribute('data-tip', poeOnly
-          ? 'Overlays show only while PoE2 is focused — click to also show while this tool is focused'
-          : 'Overlays show while PoE2 or this tool is focused — click to restrict to PoE2 only');
+          ? 'As sobreposições aparecem apenas com o PoE2 em foco — clique para mostrá-las também com este aplicativo em foco'
+          : 'As sobreposições aparecem com o PoE2 ou este aplicativo em foco — clique para restringir ao PoE2');
       }
 
       // Maphack / Zone Scanner pill
@@ -8790,22 +8807,22 @@
         const fail = zs.fail || '';
         let diag;
         if (done && !fail) {
-          diag = 'Scanned ' + tileIdx + ' terrain tiles · ' + retries + ' retries';
+          diag = 'Analisados ' + tileIdx + ' blocos do terreno · ' + retries + ' novas tentativas';
         } else {
           diag = 'idx:' + tileIdx + '/' + totalT + ' ret:' + retries + (fail ? ' · ' + fail : '');
         }
         if (done) {
           pillMap.className = 'pill active';
-          pillMap.setAttribute('data-tip', 'Maphack ready — ' + tiles + ' POIs in ' + secs + 's\n' + diag);
-          document.getElementById('pill-maphack-text').textContent = 'Map ✓ ' + tiles;
+          pillMap.setAttribute('data-tip', 'Mapa pronto — ' + tiles + ' pontos de interesse em ' + secs + 's\n' + diag);
+          document.getElementById('pill-maphack-text').textContent = 'Mapa ✓ ' + tiles;
         } else if (inProg || elapsed > 0) {
           pillMap.className = 'pill scanning';
-          pillMap.setAttribute('data-tip', 'Scanning… ' + tiles + ' found, ' + secs + 's\n' + diag);
-          document.getElementById('pill-maphack-text').textContent = 'Map ⟳ ' + tiles + ' · ' + secs + 's';
+          pillMap.setAttribute('data-tip', 'Analisando… ' + tiles + ' encontrados, ' + secs + 's\n' + diag);
+          document.getElementById('pill-maphack-text').textContent = 'Mapa ⟳ ' + tiles + ' · ' + secs + 's';
         } else {
           pillMap.className = 'pill inactive';
-          pillMap.setAttribute('data-tip', 'Maphack idle' + (fail ? '\n' + fail : ''));
-          document.getElementById('pill-maphack-text').textContent = 'Map —';
+          pillMap.setAttribute('data-tip', 'Mapa inativo' + (fail ? '\n' + fail : ''));
+          document.getElementById('pill-maphack-text').textContent = 'Mapa —';
         }
       }
 
@@ -8823,11 +8840,11 @@
         // It's a pill now (dot + label span), so set the span's text rather
         // than the element's textContent (which would wipe the dot).
         const snapTxt = document.getElementById('snap-text');
-        if (snapTxt) snapTxt.textContent = running ? 'Refresh' : '▶ PoE2';
+        if (snapTxt) snapTxt.textContent = running ? 'Atualizar' : '▶ PoE2';
         btnSnap.setAttribute('data-icon', running ? '↺' : '▶');   // icon-only mode glyph
         btnSnap.classList.toggle('active', !running);   // gild it when it means "launch PoE2"
         btnSnap.classList.toggle('inactive', running);
-        btnSnap.setAttribute('data-tip', running ? 'Refresh tree from live game' : ('Launch PoE2' + gv));
+        btnSnap.setAttribute('data-tip', running ? 'Atualizar árvore com dados do jogo' : ('Abrir PoE2' + gv));
       }
 
       // Watchlist badge
@@ -9108,6 +9125,14 @@
         wmMax.textContent = isMax ? '\u2750' : '\u25a1';
         wmMax.setAttribute('data-tip', isMax ? 'Restore' : 'Maximize');
       }
+      const launcherMax = document.getElementById('master-maximize');
+      if (launcherMax) {
+        const isMax = d.isMaximized === true || d.isMaximized === 'true';
+        const label = isMax ? 'Restaurar janela' : 'Maximizar janela';
+        launcherMax.title = label;
+        launcherMax.setAttribute('aria-label', label);
+        launcherMax.querySelector('span').textContent = isMax ? '\u2750' : '\u25a1';
+      }
 
       // Always-on-top toggle \u2014 active class colors the pin gold when held
       const wmAot = document.getElementById('wm-aot');
@@ -9116,6 +9141,7 @@
         wmAot.classList.toggle('active', aot);
         wmAot.setAttribute('data-tip', aot ? 'Always on top \u2014 ON' : 'Always on top \u2014 OFF');
       }
+      if (typeof window.masterSyncQuickToggles === 'function') window.masterSyncQuickToggles(d);
     }
 
     // ═══════════════════════════════════════════════════════════════════
@@ -10410,6 +10436,7 @@
       const vis = data.panelVisibility || {};
       const discovery = data.panelDiscovery || {};
       const overlay = data.overlay || {};
+      if (typeof window.masterUpdateOverlayState === 'function') window.masterUpdateOverlayState(overlay);
 
       // ── Live panel visibility status ──
       const liveEl = document.getElementById('debug-panels-live');
@@ -11756,6 +11783,7 @@
   </div>
   <link rel="stylesheet" href="master-launcher.css">
   <link rel="stylesheet" href="master-game-theme.css">
+  <script src="pt-br-secondary-menu.js"></script>
   <script src="master-launcher.js"></script>
 </body>
 

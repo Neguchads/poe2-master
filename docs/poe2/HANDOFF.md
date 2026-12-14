@@ -1,4 +1,64 @@
+# Handoff — 2026-12-14
+
+## Radar and tracking quick start — app 0.45.13.19
+
+Painel do jogo now has a single **Iniciar radar + rastreamento** action. At app startup all live options remain off; clicking it explicitly enables the read-only monitor, map contour, radar, normal/rare/boss enemy filters, chest filter, and loot tracker through the existing feature handlers. The compact quick switches still let the user adjust those features individually. This action does not enable AutoPilot, AutoFlask, or any hotkey group; the startup-mode AHK regression test asserts that input automation remains disabled.
+
+Root cause behind the “nothing appears” experience: the launcher-only mode correctly disabled all live readers and drawing features, but the old monitor action only started polling and left each radar/tracker toggle off. The new button makes those two steps one explicit user action. Once running, markers are still gated on a live character in a combat area, the game in the foreground, no chat/blocking panel, and the large map open with Tab. Cities/refuges intentionally hide combat markers. The UI reports these gate reasons and the quick switches still support custom setups.
+
+Validation: `scripts/verify-launcher.ps1` passed (44 engine, 18 backend integration, 3 binding, 8 automation safety, 27 UI tests, AHK monitor/startup and panel-window checks, plus whitespace). The UI regression verifies the action dispatches the existing radar/map/enemy/boss/chest/loot handlers; the AHK guard test confirms AutoPilot, AutoFlask and hotkey groups remain off. Package `dist/PoE2-Master-20261214-023126` (0.45.13.19) is synced additively to `dist/portable`; the Desktop shortcut continues to target `B:\Mods\POE2\dist\portable\Launcher.cmd`. SHA-256 comparison confirmed 7,597 personal profile, log, hotkey, price/data, backup, configuration and WebView files were unchanged.
+
+Actual entity marker/loot behavior is **not yet confirmed in-game**. The live desktop inspection found PoE2 open on the campaign map; no monitor was active and no character combat area was available to verify entity output. No game UI, patch, or automation was touched. Next: user enters a combat area, opens the launcher, clicks **Painel do jogo → Iniciar radar + rastreamento**, returns to PoE2 and opens the large map with Tab. Inspect `Diagnóstico` and the banner for connection and gate status; keep AutoPilot/AutoFlask off. If it connects but markers remain missing, capture the current `gate`, `mapDebug`, entity count and radar filters before changing offsets.
+
+Verification record: `logs/verification/2026-12-14-live-radar-setup/verification.md`.
+
+## Unified game panel, PT-BR localization, and portable startup — app 0.45.13.16
+
+The game panel now remains inside the PoE2 Master WebView, with one compact navigation shell for the launcher and game tabs. The game view uses the launcher graphite/blue palette, system font, compact segmented navigation, consistent cards and controls, and removes the oversized logo rail and duplicate return strip. The `Início` tab returns to the launcher. All catalog patch descriptions are localized after the async catalog render; static secondary tabs are localized when opened. The translator precompiles fragment patterns and only scans the navigation and active view at startup. No `MutationObserver` is used.
+
+The stalled startup in app 0.45.13.15 was reproduced: the backend catalog completed and wrote `result.json`, while the UI remained at “Carregando opções…” with its controls disabled. The translation bootstrap walked every hidden tab and compiled fragment regexes for each text node. App 0.45.13.16 limits startup translation to the navigation and active view, then translates a tab on navigation. The regression test confirms a hidden tab remains untouched until opened. Runtime verification through the desktop shortcut showed all launcher cards rendered, controls enabled, Portuguese descriptions present, and the Automation subtab displayed in the same window with the unified theme.
+
+Portable persistence is explicit. WebView2 receives `DataDir: A_ScriptDir "\\webview-data"`; operation request/result/journal files use `A_ScriptDir "\\jobs\\"`. The app preferences/configuration already live beside the executable. First launch created `dist/portable/webview-data/EBWebView` and operation folders under `dist/portable/jobs`. The desktop shortcut `C:\Users\Desktop\Desktop\PoE2 Master - teste.lnk` now points to `B:\Mods\POE2\dist\portable\Launcher.cmd`, has no old AppData arguments, and uses the portable working directory and icon. Existing legacy folders and game files were left untouched.
+
+All 18 patch-card descriptions and representative controls, navigation, status labels, alerts, loot, UI-browser, debug, and hotkey menus are covered by localization tests. Technical identifiers, filenames, key names, and game-provided data remain as-is where translation would make them inaccurate. Static UI coverage is near complete; any newly generated upstream label still needs an entry when its source text changes.
+
+Validation: UI suite 26/26; engine 44/44; backend integration 18/18; binding regression 3/3; automation safety 8/8; AHK bridge/startup/monitor guards and panel-window checks passed; whitespace checks passed. Build package: `dist/PoE2-Master-20261214-014037`, synced to `dist/portable` as app 0.45.13.16. The additive sync verified 7,528 protected local data/config hashes unchanged. The new version was launched from the desktop shortcut; catalog load and Automation navigation were responsive. No game process was opened, no patch was applied/restored, and monitor/AutoPilot/AutoFlask remained off. Branch `development`; changes are uncommitted.
+
+Verification record: `logs/verification/2026-12-14-unified-game-panel/verification.md`.
+
 # Handoff — 2026-12-13
+
+## Main launcher drag and maximize controls
+
+The launcher title/brand is an explicit drag handle with a tooltip; double-clicking it also maximizes/restores. Added a visible maximize/restore square button beside Minimize, using the existing `WinMaximize` bridge action and reflecting the current window state. Synced `ui/index.html`, `ui/master-launcher.js`, and `ui/master-launcher.css` into the test app with SHA-256 matches; prior UI files are backed up under `backups/ui-before-drag-maximize-*`. `node --check` and `git diff --check` passed. Test app is open; PoE2 remains closed. No interaction-level drag/maximize verification was performed.
+
+## Progress file replacement race — fixed; selected patches applied
+
+The user's apply attempt failed because `OperationJournal.WriteProgress` atomically replaced `progress.json` while the AHK poller had that file open. Windows returned access denied from `File.Move` during `PatchRunner.ReadAndDecide`, before bundle writes. `WriteProgress` now retries transient `IOException`/`UnauthorizedAccessException` while the destination exists, for up to one second. Added a regression test that holds the progress file open for 100 ms; backend integration tests passed 18/18. After clearing the interrupted marker, the exact 12-patch request from the user's failed apply was reapplied successfully: 387,062 files written, no not-found patches, no pending marker. Final read-only status confirms backup available, 12 patches recorded, and game closed. The user-selected `black-screen` patch is included and intentionally hides scenery. PoE2 Master is open in launcher-only mode; click “Carregar seleção aplicada” to show the applied cards. SDK 10.0.405 remains local at `C:/Users/Desktop/.codex/tools/dotnet10`; .NET 8 untouched. The previous backend is preserved in the test app's `backups/` directory.
+
+## Main Patches window controls — app 0.45.13.12
+
+The user clarified that Minimize, Bandeja (tray), Configurações and Fechar must all be available on the first Patches screen. Added labeled Minimize and Bandeja buttons plus a Configurações route to the main header. The existing × close button remains visible and now has an explicit accessible label. Window controls remain enabled while a patch operation is busy. Configurações switches into the existing themed config panel; the return-to-Patches route remains available.
+
+Validation: `scripts/verify-launcher.ps1` passed (44 engine, 16 integration, 3 binding, 8 automation safety, startup/async bridge checks, MasterBridgeTests, PanelWindowTests, 21 UI tests and whitespace). The UI suite was rerun after adding explicit coverage for the initial-screen close button and all 21 tests passed. Runtime app 0.45.13.12 was opened from the local test installation. Its accessibility tree exposed Minimizar, Bandeja, Configurações and Fechar on the Patches screen; clicking Configurações switched to the existing graphite/blue settings view, whose screenshot showed the return route. AHK tests verified taskbar minimize and tray hide/restore. No live minimization/tray click was performed after manual input was detected. The game was not running and no game patch operation was started.
+
+The package was built at `dist/PoE2-Master-20261213-172750` and synced into `C:/Users/Desktop/AppData/Local/Programs/PoE2Master/0.45.13.5-test`. SHA-256 matched for 533 protected local files across data, profiles, logs, sounds, upstream cache, backups and personal INI/MCP files. The app is currently open; the next live test can be done from this window. Branch `development`, base HEAD `6133982`; changes remain uncommitted. AutoPilot/AutoFlask were not activated. Verification record: `logs/verification/2026-12-13-main-window-controls/verification.md`.
+
+Pending separate acceptance: user should sign into Steam manually and enter a town/hideout for the in-game overlay test. Keep AutoPilot and AutoFlask off.
+
+## Panel window controls and live-test setup — app 0.45.13.10
+
+The development worktree is B:/Mods/POE2 on branch development at 6133982 before these local edits. Root status was clean before the task. The user reported the game panel staying above other windows, a non-working minimize button, no tray minimize, and unclear Settings access.
+
+Root causes confirmed in source/runtime: the saved General/alwaysOnTop value was 1; the AHK WinMinimize dispatch used g_webGui without declaring it global, so the existing UI control could not reach the window; no hide-to-tray control/menu existed. The migrated profile already had Radar/poeOnly=1.
+
+Changed app version to 0.45.13.10. The panel now starts without forced topmost and defaults to not always-on-top; game overlays default to PoE-only. The custom panel has distinct taskbar-minimize and tray-hide buttons; the tray menu restores the panel on its default Open action and provides Settings and Exit. The Config category is labeled Configurações. The bridge now resolves the main GUI global. AutoPilot and AutoFlask remain disabled.
+
+Validation: scripts/verify-launcher.ps1 passed on .NET 10 with 44 engine, 16 integration, 3 binding, 8 automation-safety, 19 UI tests, MasterBridgeTests, the new PanelWindowTests, and whitespace checks. The new AHK test exercises minimize dispatch, tray hide/restore helpers, and settings routing. The app was packaged to dist/PoE2-Master-20261213-153401 and synced into the existing local test installation. All 20 captured config/profile hashes matched after sync. The one intentional preference change was General/alwaysOnTop=0; the previous INI is backed up as poeformance_config.ini.before-window-controls-20261213-153517.bak. AutoFlask=0, AutoPilot=0 and Radar/poeOnly=1 remain in the active profile.
+
+Runtime check: installed app 0.45.13.10 is responsive; WS_EX_TOPMOST is false and the loopback API listens on 127.0.0.1:7777. The API returns AutoFlask=0 and AutoPilot=0. PoE2 was not running, so game connection was 0 and overlay visibility in a real zone remains unverified. Do not activate input automation.
+
+Pending live acceptance: user needs to sign in to Steam manually, open a character in a town/hideout, and reply pronto. Then query game_state/entities and verify overlays while the game is foreground and hidden after alt-tab. If monitor remains disconnected, ask the user to activate the explicit monitor button in PoE2 Master. Keep AutoFlask and AutoPilot off. Verification record: logs/verification/2026-12-13-panel-window-controls/verification.md.
 
 ## Review corrections for development merge — app 0.45.13.9
 

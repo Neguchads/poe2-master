@@ -48,7 +48,10 @@ public class BackupFlowTests
         var restored = Restore(game);
         Assert.Equal(4, restored.FilesRestored);
         Assert.Equal(original, game.ReadAll());
-        Assert.False(BackupStore.HasBackup(Game));
+        Assert.True(BackupStore.HasBackup(Game));
+        var backup = BackupStore.Open(Game);
+        try { Assert.Equal(0, backup.PatchedCount); }
+        finally { backup.CloseArchives(); }
     }
 
     [Fact]
