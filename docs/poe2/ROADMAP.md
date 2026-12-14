@@ -4,12 +4,13 @@ Goal: one Redux-inspired application for tiny-compatible patch options, PoeRedux
 
 ## Branch consolidation — 2026-12-14
 
-- [ ] Integrate PR #2 into `development` after local review and green GitHub checks.
-- [ ] Keep exactly `main`, `development`, and `tests` as the permanent local and remote branches; set `main` as GitHub default.
-- [ ] Remove temporary branches and extra worktrees only after verifying all unique commits are integrated and worktrees are clean.
+- [x] Integrate PR #2 into `development` after local review and green GitHub checks (squash `7f16636`; PR #2 tested head `cf69594`).
+- [x] Keep exactly `main`, `development`, and `tests` as the permanent local and remote branches; set `main` as GitHub default.
+- [x] Remove temporary branches only after verifying all unique commits are integrated; preserve clean worktrees assigned one per branch.
 - [x] Resolve the radar quick-setup merge and connect the live overlay state to its context hints.
 - [x] Verify launcher locally: 45 engine, 19 backend, 3 bindings, 8 automation-safety, and 31 UI tests pass.
-- [ ] Validate the final `development` checkout in `B:\Mods\POE2`; no in-game marker check has been run in this task.
+- [x] Validate the final `development` checkout in `B:\Mods\POE2`; all three local worktrees are clean and track the intended remote branches.
+- [ ] Validate radar markers in a live combat area; no in-game marker check has been run in this task.
 
 - [x] Isolated branch `feature/unified-launcher` from `86d14aa`.
 - [x] Preserve local PoE2 1.0 compatibility fixes and binding regression tests.
@@ -28,7 +29,7 @@ Goal: one Redux-inspired application for tiny-compatible patch options, PoeRedux
 - [x] Add Minimize, Bandeja, Configurações and Fechar controls to the main Patches screen; verify the settings route and window bridge in app 0.45.13.12.
 - [x] Package/build/install/removal instructions and reproducible verification script. Local test package installed separately with desktop shortcut.
 - [x] First review findings addressed: safe interrupted recovery, immediately loadable applied state, truthful monitor activation, startup bridge initialization.
-- [x] Draft PR #1 and required code review; three findings corrected and re-reviewed at 9caa434 with no new blockers. Keep draft for real-game acceptance below.
+- [x] PR #1 reviewed and merged into `development`; three findings corrected and re-reviewed at 9caa434 with no new blockers. Live-game acceptance remains a separate task.
 - [x] Clean tiny restore, backed-up configuration migration, new engine real Apply/Restore: 14 originals compared byte-for-byte with zero mismatches. Minimum profile reapplied for the visual test.
 - [x] Explicit migrated-profile startup restores saved preferences/applied selections without starting monitor. Full eight-option tiny selection and all 69 colors preserved.
 - [x] Verify main-window controls in package 0.45.13.12 and preserve the existing local profile/data hashes.
@@ -38,7 +39,7 @@ Goal: one Redux-inspired application for tiny-compatible patch options, PoeRedux
 - [x] Unify secondary-panel section cards, navigation tabs, controls and spacing with the main launcher's graphite/blue design.
 - [x] Apply shared colors and typography across every secondary category, submenu, dialog, table and form control.
 - [ ] Complete portable migration: current app and Desktop shortcut are in `B:\Mods\POE2\dist\portable`; 5,057 app files and 270 state files were SHA-256 verified. The original AppData copies remain because this session has read-only ACLs; remove them later from Windows after confirming the portable launcher works.
-- [x] Open draft PR #2 to `development` with patch-recovery, window-controls, localization and portable-storage changes. Keep open until independent review and remaining runtime checks; this session did not merge it.
+- [x] PR #2 reviewed and squash-merged into `development` with patch recovery, window controls, localization, portable storage, and radar integration; live-game marker accuracy remains unverified.
 - [ ] Perform the in-game visual check after the user signs into Steam; keep AutoPilot and AutoFlask off.
 - [ ] User confirms stable play without PoEformance after `0xc0000005` crash; cause is unproven.
 - [ ] Controlled monitor/flask tests after baseline stability. No automatic re-enabling.
