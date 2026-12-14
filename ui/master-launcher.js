@@ -2,6 +2,7 @@
  * Game writes and live monitoring require separate, explicit actions. */
 (() => {
   'use strict';
+  document.body.classList.add('poe2-master-theme');
   const $=id=>document.getElementById(id);
   const state={catalog:[],views:new Map(),busy:false,selected:null,loaded:false,applied:null,monitor:false,profileSelectionLoaded:false,baseline:new Map(),baselineReady:false,lastApplied:new Set(),outcomes:new Map(),pendingSelection:new Map(),pendingCommand:null};
   const names={operation:'Operação',camera:'Câmera',minimap:'Minimapa','color-mods':'Cores dos modificadores','monster-icons':'Ícones dos monstros','monster-hp':'Barras de vida','atlas-fog':'Névoa do Atlas',environment:'Ambiente',light:'Iluminação',shadow:'Sombras','post-process':'Filtros de tela',delirium:'Delirium',corpse:'Cadáveres',particles:'Partículas',effects:'Efeitos',mtx:'Cosméticos MTX','loading-screen':'Tela de carregamento','black-screen':'Cenário oculto','skill-sounds':'Sons de habilidades','monster-sounds':'Sons dos monstros','disable-sounds':'Sons de efeitos','compact-mod-lines':'Descrições compactas'};
@@ -165,6 +166,7 @@
     }count();
   }
   window.masterReceive=(result,resumeProfile=false)=>{
+    ahkCall('MasterUiResponse',JSON.stringify(result?.patches?'catalog':result?.indexPath?'status':(result?.command||'other')));
     busy(false);if(!result.ok){const modules=result.modules?.length?result.modules:unconfirmedModules(result);renderOperation({status:result.status||'error',message:result.error||'Falha na operação.',modules});
       state.pendingCommand=null;state.pendingSelection.clear();const failed=names[result.failedModule]||result.failedModule;message((result.failedModule&&result.failedModule!=='operation'?'Falha no módulo "'+failed+'": ':'Falha: ')+(result.error||'sem resultado'));return;}
     if(resumeProfile)$('master-load-migrated').hidden=false;
@@ -192,7 +194,7 @@
   window.masterLogsReceive=result=>{const dialog=$('master-logs-dialog'),raw=String(result?.logs||result?.error||'Nenhum log disponível.');const readable=raw.split(/\r?\n/).filter(Boolean).map(line=>{try{const event=JSON.parse(line);const time=event.atUtc?new Date(event.atUtc).toLocaleTimeString():'—';return `${time} [${String(event.level||'info').toUpperCase()}]${event.moduleId?' ['+(names[event.moduleId]||event.moduleId)+']':''} ${event.message||''}`;}catch{return line;}}).join('\n');$('master-log-content').textContent=readable;if(typeof dialog.showModal==='function'&&!dialog.open)dialog.showModal();else dialog.setAttribute('open','');};
   window.masterMonitorEnabled=()=>{state.monitor=true;$('master-monitor').textContent='Monitor ativado';updateActionStates();message('Monitor ativado. A conexão será indicada no Painel do jogo. Automações permanecem desligadas.');};
   function openGamePanel(category){document.body.classList.remove('master-home');document.body.classList.add('master-game-theme');switchCategory(category);}
-  $('master-advanced').onclick=()=>openGamePanel('game');
+  $('master-advanced').onclick=()=>{openGamePanel('config');switchConfigSubTab('automation');};
   $('master-settings').onclick=()=>openGamePanel('config');
   $('master-minimize').onclick=()=>ahkCall('WinMinimize');
   $('master-maximize').onclick=()=>ahkCall('WinMaximize');
@@ -200,7 +202,7 @@
   $('master-monitor').onclick=()=>{ahkCall('MasterEnableMonitor');};
   $('master-recover').onclick=()=>{if(!$('master-verified').checked){message('Verifique os arquivos na Steam e confirme os originais antes de liberar.');return;}send('recover');};
   $('master-close').onclick=()=>ahkCall('WinClose');
-  $('master-browse').onclick=()=>send('browse');$('master-check').onclick=()=>send('status');
+  $('master-browse').onclick=()=>send('browse');$('master-check').onclick=()=>send(state.loaded?'status':'catalog');
   $('master-apply').onclick=()=>{for(const [id,v]of state.views){const invalid=[...v.fields.values()].find(i=>!i.checkValidity());if(v.toggle.checked&&invalid){const fieldName=invalid.labels?.[0]?.textContent||invalid.dataset.setting||'campo';const snapshot=currentById();state.outcomes.set(id,{status:'error',message:'Campo inválido: '+fieldName,snapshot:snapshot.get(id)??null});refreshStatuses();message('Falha no módulo "'+(names[id]||id)+'", campo "'+fieldName+'". Corrija o valor indicado.');return;}}send('apply');};
   $('master-restore').onclick=()=>send('restore');$('master-launch').onclick=()=>ahkCall('StartGame');
   $('master-load-applied').onclick=()=>{if(state.applied){restoreSelection(state.applied.patches);const snapshot=currentById();state.outcomes.clear();restoreRecordedWarnings(state.applied,snapshot);captureBaseline(confirmedAppliedIds(state.applied),snapshot);message('Seleção aplicada carregada. Nenhum arquivo foi alterado.');}else message('Confira uma instalação com aplicação registrada primeiro.');};
@@ -210,4 +212,5 @@
     count();message('Preset selecionado. Clique em Aplicar para gravar.');};
   $('master-logs').onclick=()=>ahkCall('MasterLogs');$('master-logs-close').onclick=()=>{$('master-logs-dialog').close?.();$('master-logs-dialog').removeAttribute('open');};
   home();
+  if(window.chrome?.webview)window.setTimeout(()=>{if(!state.loaded&&state.busy){busy(false);message('A interface não recebeu o catálogo. Clique em Status para tentar carregar novamente.');try{ahkCall('MasterUiResponse',JSON.stringify('catalog-timeout'));}catch(_){};}},8000);
 })();

@@ -50,7 +50,7 @@ When you create new functions, always add a 2-3 line comment beforehand: what th
 When you create new variables, always name them meaningfully and follow the existing general style.
 */
 
-POEFORMANCE_VERSION := "0.45.13.13"
+POEFORMANCE_VERSION := "0.45.13.46"
 
 ; ── WebView2Loader.dll bundling (compiled .exe only) ──────────────────────
 ; Lib/WebView2.ahk loads WebView2Loader.dll via DllCall, with a fallback that
@@ -479,9 +479,14 @@ try
 }
 
 ; JS→AHK: page posts JSON {method, args} via window.chrome.webview.postMessage(...)
-; AHK→JS: WebViewExec() calls ExecuteScriptAsync()
+; AHK→JS data: the trusted page reads the atomic state through the exposed host object.
 ; NavigationCompleted fires when the page finishes loading → trigger initial data push.
 MasterInit() ; initialize job state before WebView callbacks can dispatch
+; Host-to-page postMessage delivery is required for launcher data and updates.
+; Explicitly enable it before navigation; the wrapper does not throw for a
+; failed HRESULT unless requested.
+g_webGui.Control.IsWebMessageEnabled := true
+MasterBridgeTrace("web-message-enabled " g_webGui.Control.IsWebMessageEnabled)
 g_webGui.Control.WebMessageReceived(OnWebMessage)
 g_webGui.Control.NavigationCompleted(OnNavigationCompleted)
 

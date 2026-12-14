@@ -25,6 +25,55 @@ MasterInit()
     g_masterBackendExe := A_ScriptDir "\backend\publish\Poe2Master.Backend.exe"
 }
 
+; PageReady is emitted by the UI's window.load handler after the page can
+; receive asynchronous scripts, even if a fast catalog job races it.
+MasterPageReady()
+{
+    global g_webViewReady, g_masterJob
+    g_webViewReady := true
+    MasterBridgeTrace("page-ready")
+    ; A running backend already owns a repeating poll timer. Replacing it with
+    ; a one-shot here can strand a result that takes longer than 200 ms.
+    ; Resume repeating polls until its result file is observed.
+    SetTimer(MasterPoll, IsObject(g_masterJob) ? 200 : -200)
+}
+
+MasterBridgeTrace(event)
+{
+    try
+    {
+        root := MasterStateRoot()
+        DirCreate(root)
+        FileAppend(FormatTime(A_Now, "yyyy-MM-dd HH:mm:ss") " " event "`n", root "\launcher-bridge.log", "UTF-8-RAW")
+    }
+}
+
+MasterPostResult(result, resumeProfile := false)
+{
+    MasterPublishUiMessage("result", result, resumeProfile)
+}
+
+; Deliver launcher updates through the existing asynchronous WebView executor.
+; This is also used by the live panel and avoids blocking the UI thread on
+; synchronous COM host-object calls.
+MasterPublishUiMessage(kind, payloadJson, resumeProfile := false)
+{
+    switch kind
+    {
+        case "result":
+            WebViewExec("window.masterReceive(JSON.parse(" JsonFull_Stringify(payloadJson) ")," (resumeProfile ? "true" : "false") ");")
+        case "progress":
+            WebViewExec("window.masterProgress(JSON.parse(" JsonFull_Stringify(payloadJson) "));")
+        case "logs":
+            WebViewExec("window.masterLogsReceive(JSON.parse(" JsonFull_Stringify(payloadJson) "));")
+        case "monitor":
+            WebViewExec("window.masterMonitorEnabled && window.masterMonitorEnabled();")
+        default:
+            throw Error("Unknown launcher UI message: " kind)
+    }
+    MasterBridgeTrace("ui-delivered " kind)
+}
+
 MasterStateRoot()
 {
     global g_masterStateRoot
@@ -72,14 +121,14 @@ MasterEnableMonitor()
     SetTimer(ReadAndShow, 2000)
     SetTimer(EnsureConnected, 2000)
     EnsureConnected()
-    WebViewExec('window.masterMonitorEnabled && window.masterMonitorEnabled();')
+    MasterPublishUiMessage("monitor", "{}")
 }
 
 ; Starts one backend request at a time. Browse is a native file picker; it does
 ; not mutate the game. All game guards are repeated inside the backend.
 MasterCommand(payload)
 {
-    global g_masterJob, g_masterBackendExe, g_masterLastLog
+    global g_masterJob, g_masterBackendExe, g_masterLastLog, g_resumePreferences
     if IsObject(g_masterJob)
         return
     try
@@ -88,13 +137,14 @@ MasterCommand(payload)
         if !(request is Map) || !request.Has("command")
             throw Error("Invalid launcher request.")
         command := request["command"]
+        MasterBridgeTrace("request " command)
         if (command = "migration-profile")
         {
             profilePath := A_ScriptDir "\profiles\current-migrated\tiny-full-selection.json"
             profileJson := FileRead(profilePath, "UTF-8")
             if !(JsonFull_Parse(profileJson) is Map)
                 throw Error("Migrated profile is invalid.")
-            WebViewExec('window.masterReceive({ok:true,migrationProfile:' profileJson '},true);')
+            MasterPostResult('{"ok":true,"migrationProfile":' profileJson '}', true)
             return
         }
         if (command = "browse")
@@ -102,7 +152,7 @@ MasterCommand(payload)
             path := FileSelect(1, , "Select PoE2 Bundles2\_.index.bin", "Game index (*.bin)")
             if (path != "")
                 IniWrite(path, _ConfigPath(), "GgpkTools", "lastIndexPath")
-            WebViewExec("window.masterReceive(" JsonFull_Stringify(Map("ok", 1, "selectedPath", path)) ");")
+            MasterPostResult(JsonFull_Stringify(Map("ok", 1, "selectedPath", path)))
             return
         }
         ; Preserve the original JSON types. JsonFull maps booleans/null to AHK
@@ -121,13 +171,13 @@ MasterCommand(payload)
         progressPath := directory "\progress.json"
         if (command = "apply" || command = "restore")
             g_masterLastLog := directory "\operation.jsonl"
-        g_masterJob := Map("pid", pid, "output", output, "directory", directory, "progress", progressPath, "lastProgress", "")
+        g_masterJob := Map("pid", pid, "output", output, "directory", directory, "progress", progressPath, "lastProgress", "", "command", command)
         SetTimer(MasterPoll, 200)
     }
     catch as e
     {
         try LogError("MasterCommand", e)
-        WebViewExec("window.masterReceive(" JsonFull_Stringify(Map("ok", 0, "error", e.Message)) ");")
+        MasterPostResult(JsonFull_Stringify(Map("ok", 0, "error", e.Message)), IsSet(g_resumePreferences) && g_resumePreferences)
     }
 }
 
@@ -135,10 +185,13 @@ MasterCommand(payload)
 ; a result is a failure, never a successful apply or restore.
 MasterPoll()
 {
-    global g_masterJob, g_resumePreferences
+    global g_masterJob, g_resumePreferences, g_webViewReady, g_webGui
     if !IsObject(g_masterJob)
         return
-    if ProcessExist(g_masterJob["pid"])
+    ; The backend writes result.json atomically before its process fully exits.
+    ; Treat that final file as authoritative: the OS may still report the PID as
+    ; active briefly, or the PID can be reused, which must not hold the UI busy.
+    if ProcessExist(g_masterJob["pid"]) && !FileExist(g_masterJob["output"])
     {
         progressPath := g_masterJob["progress"]
         if FileExist(progressPath)
@@ -149,23 +202,31 @@ MasterPoll()
                 if (progress != g_masterJob["lastProgress"])
                 {
                     g_masterJob["lastProgress"] := progress
-                    WebViewExec("window.masterProgress(JSON.parse(" JsonFull_Stringify(progress) "));")
+                    MasterPublishUiMessage("progress", progress)
                 }
             }
         }
         return
     }
+    ; Keep completed results until the WebView page has installed its message
+    ; listener; never consume the response before PageReady.
+    if !g_webViewReady
+        return
     SetTimer(MasterPoll, 0)
     try
     {
+        MasterBridgeTrace("dispatch " g_masterJob["command"])
         result := FileRead(g_masterJob["output"], "UTF-8")
         if !(JsonFull_Parse(result) is Map)
             throw Error("Backend returned invalid JSON.")
         profileMode := IsSet(g_resumePreferences) && g_resumePreferences
-        WebViewExec("window.masterReceive(" result "," (profileMode ? "true" : "false") ");")
+        MasterPostResult(result, profileMode)
     }
     catch as e
-        WebViewExec("window.masterReceive(" JsonFull_Stringify(Map("ok", 0, "error", "Backend failed: " e.Message)) ");")
+    {
+        try LogError("MasterPoll", e)
+        MasterPostResult(JsonFull_Stringify(Map("ok", 0, "error", "Backend failed: " e.Message)), IsSet(g_resumePreferences) && g_resumePreferences)
+    }
     ; Keep requests/results for diagnosis; they contain no credentials.
     g_masterJob := 0
 }
@@ -180,7 +241,7 @@ MasterReadLogs()
         path := g_masterLastLog
         if (path = "")
         {
-            WebViewExec('window.masterLogsReceive({ok:true,logs:"Nenhuma operação de patch foi executada nesta sessão."});')
+            MasterPublishUiMessage("logs", JsonFull_Stringify(Map("ok", true, "logs", "Nenhuma operação de patch foi executada nesta sessão.")))
             return
         }
         base := MasterJobsPath()
@@ -191,14 +252,14 @@ MasterReadLogs()
             throw Error("Arquivo de log inválido.")
         if !FileExist(path)
         {
-            WebViewExec('window.masterLogsReceive({ok:true,logs:"A operação começou; ainda não há eventos no log."});')
+            MasterPublishUiMessage("logs", JsonFull_Stringify(Map("ok", true, "logs", "A operação começou; ainda não há eventos no log.")))
             return
         }
         logs := FileRead(path, "UTF-8")
         if (StrLen(logs) > 300000)
             logs := "… eventos anteriores omitidos …`n" SubStr(logs, -300000)
-        WebViewExec("window.masterLogsReceive(" JsonFull_Stringify(Map("ok", true, "logs", logs)) ");")
+        MasterPublishUiMessage("logs", JsonFull_Stringify(Map("ok", true, "logs", logs)))
     }
     catch as e
-        WebViewExec("window.masterLogsReceive(" JsonFull_Stringify(Map("ok", false, "logs", e.Message)) ");")
+        MasterPublishUiMessage("logs", JsonFull_Stringify(Map("ok", false, "logs", e.Message)))
 }

@@ -132,7 +132,9 @@
     ['Click "Run Compare" to diff against upstream.', 'Clique em “Comparar” para comparar com a versão upstream.'],
   ];
 
-  const scopes = ['#topbar', '#cat-bar', '#tab-bar', '[data-cat="config"]', '.cfg-subpanel', '#cp-modal'];
+  // Observe only the secondary menu roots. Watching the whole body also
+  // queued every launcher-card/status mutation while the main window starts.
+  const scopes = ['#topbar', '#cat-bar', '#tab-bar', '.cfg-subpanel', '#cp-modal'];
   function replaceFragment(value, from, to) {
     const pattern = from.trim().split(/\s+/).map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+');
     return value.replace(new RegExp(pattern, 'g'), to);
@@ -174,14 +176,22 @@
   }
 
   function start() {
-    document.querySelectorAll(scopes.join(',')).forEach(translateElement);
-    const observer = new MutationObserver(records => {
-      for (const record of records) {
-        if (record.type === 'characterData') translateTextNode(record.target);
-        for (const node of record.addedNodes) if (node.nodeType === Node.ELEMENT_NODE) translateElement(node);
-      }
-    });
-    observer.observe(document.body, { subtree: true, childList: true, characterData: true });
+    const roots = [...document.querySelectorAll(scopes.join(','))];
+    roots.forEach(translateElement);
+    // Re-scan after user navigation/settings actions so newly rendered labels
+    // are translated. Avoid a MutationObserver: the live panel updates DOM
+    // continuously and the observer starved the launcher's own event loop.
+    let refreshQueued = false;
+    const refreshAfterInteraction = event => {
+      if (!(event.target instanceof Element) || !event.target.closest(scopes.join(',')) || refreshQueued) return;
+      refreshQueued = true;
+      window.setTimeout(() => {
+        refreshQueued = false;
+        roots.forEach(translateElement);
+      }, 0);
+    };
+    document.addEventListener('click', refreshAfterInteraction, true);
+    document.addEventListener('change', refreshAfterInteraction, true);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
   else start();

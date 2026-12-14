@@ -659,6 +659,13 @@ class WebViewCtrl extends Gui.Custom {
         Parsed := WebViewCtrl.ParseUri(Args.Request.Uri)
         Path := Parsed.Path, Host := Parsed.host
 
+        ; The request router is also subscribed when a WebView uses only a
+        ; folder mapping. Requests without a custom route must fall through to
+        ; WebView2's normal resource handling instead of throwing on Map access.
+        if (!this._CompiledRoutes.Has(Host)) {
+            return
+        }
+
         Target := unset
         CompiledRoutes := this._CompiledRoutes[Host]
         RegExMatch(Path, CompiledRoutes.Pattern)

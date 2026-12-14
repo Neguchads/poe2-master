@@ -20,13 +20,14 @@ const gamePanelHtml=readFileSync(join(root,'ui/index.html'),'utf8');
 // tests never open or change game bundles and do not attach to the game.
 function setup(){
   const dom=new JSDOM('<body><div id="topbar"><div id="cat-bar-left"></div></div><div id="content"></div></body>',{runScripts:'outside-only',url:'https://ahk.localhost/ui/index.html'});
-  const w=dom.window,requests=[],routes=[];
-  Object.assign(w,{tabCategory:{},lastTabPerCategory:{},switchCategory:category=>routes.push(category),headerDragStart:()=>{},headerDblClick:()=>{},ahkCall:(method,payload)=>requests.push({method,...(payload?JSON.parse(payload):{})})});
+  const w=dom.window,requests=[],routes=[],webviewListeners={};w.__masterTest=true;
+  w.chrome={webview:{addEventListener:(type,listener)=>{webviewListeners[type]=listener;}}};
+  Object.assign(w,{tabCategory:{},lastTabPerCategory:{},switchCategory:category=>routes.push(category),switchConfigSubTab:name=>routes.push('config-tab:'+name),headerDragStart:()=>{},headerDblClick:()=>{},ahkCall:(method,payload)=>requests.push({method,...(payload?(method==='MasterUiResponse'?{payload:JSON.parse(payload)}:JSON.parse(payload)):{})})});
   w.eval(readFileSync(join(root,'ui/master-launcher.js'),'utf8'));
-  assert.equal(requests[0].command,'catalog');
+  assert.ok(requests.some(request=>request.command==='catalog'));
   w.masterReceive(catalog);
   w.masterReceive({ok:true,indexPath:'C:\\PoE2\\Bundles2\\_.index.bin',gameRunning:false,backupExists:false});
-  return {w,d:w.document,requests,routes};
+  return {w,d:w.document,requests,routes,webviewListeners};
 }
 
 test('main Patches window controls minimize, hide to tray and open settings, including while busy',()=>{
@@ -52,14 +53,14 @@ test('secondary settings menu translates navigation, Automation controls and new
   assert.equal(d.querySelector('#cat-bar').textContent,'JogoDadosAtalhos');
   assert.equal(d.querySelector('[data-cat="config"]').textContent,'GeralAutomaçãoSobreposiçãoIndicadores vitaisFiltrosDiagnóstico');
   assert.deepEqual([...d.querySelector('.cfg-subpanel').children].map(e=>e.textContent),['🤖 Piloto automático','Ativar piloto automático','📊 Estado em tempo real','Estado','Círculos de alcance']);
-  const dynamic=w.document.createElement('span');dynamic.textContent='Loot';d.querySelector('.cfg-subpanel').append(dynamic);
+  const dynamic=w.document.createElement('span');dynamic.textContent='Loot';d.querySelector('.cfg-subpanel').append(dynamic);dynamic.click();
   await new Promise(resolve=>setTimeout(resolve,0));
   assert.equal(dynamic.textContent,'Coleta');
   dom.window.close();
 });
 
 test('all options start disabled and navigation never applies patches',()=>{
-  const {d,requests}=setup();
+  const {d,requests,routes}=setup();
   assert.equal(d.querySelectorAll('.master-card input:checked').length,0);
   assert.equal(d.querySelectorAll('.master-card').length,catalog.patches.length);
   assert.equal(d.getElementById('master-apply').textContent,'Aplicar 0 patches');
@@ -68,6 +69,7 @@ test('all options start disabled and navigation never applies patches',()=>{
   assert.equal(d.querySelector('[data-patch="camera"]').dataset.state,'clean');
   assert.equal(d.querySelector('[data-patch="camera"] .master-module-state').dataset.state,'clean');
   d.getElementById('master-advanced').click();
+  assert.deepEqual(routes.slice(-2),['config','config-tab:automation']);
   assert.ok(d.body.classList.contains('master-game-theme'));
   d.getElementById('master-return').click();
   assert.ok(!d.body.classList.contains('master-game-theme'));
@@ -176,6 +178,24 @@ test('live progress updates module and overall status without applying via the U
   assert.match(d.getElementById('master-operation-status').textContent,/2\/8/);
   assert.equal(d.querySelector('[data-patch="camera"]').dataset.state,'running');
   assert.equal(requests.filter(r=>r.command==='apply').length,0);
+});
+
+test('catalog and status delivery populate the interface and enable controls',()=>{
+  const {w,d,requests}=setup();
+  w.masterReceive({ok:true,patches:catalog.patches});
+  assert.equal(d.querySelectorAll('.master-card').length,catalog.patches.length);
+  assert.ok(requests.some(r=>r.command==='status'));
+  w.masterReceive({ok:true,indexPath:'C:\\PoE2\\Bundles2\\_.index.bin',gameRunning:false,backupExists:true});
+  assert.match(d.getElementById('master-status').textContent,/Jogo fechado/);
+  assert.equal(d.getElementById('master-check').disabled,false);
+});
+
+test('live progress and log messages reach their UI handlers',()=>{
+  const {w,d}=setup();
+  w.masterProgress({status:'running',message:'Leitura de progresso'});
+  assert.match(d.getElementById('master-operation-status').textContent,/Leitura de progresso/);
+  w.masterLogsReceive({ok:true,logs:'{"level":"error","moduleId":"camera","message":"arquivo falhou"}'});
+  assert.match(d.getElementById('master-log-content').textContent,/arquivo falhou/);
 });
 
 test('backend failure without module results clears running cards as unconfirmed',()=>{

@@ -6380,7 +6380,10 @@
 
     // Notify AHK we are ready
     window.addEventListener('load', () => ahkCall('PageReady'));
-    window.onerror = (msg, src, line) => console.error(`[JS] ${msg} @ ${src}:${line}`);
+    window.onerror = (msg, src, line) => {
+      console.error(`[JS] ${msg} @ ${src}:${line}`);
+      try { ahkCall('MasterUiError', JSON.stringify(`${String(msg).slice(0, 180)} at line ${line}`)); } catch (_) {}
+    };
 
     // ═══════════════════════════════════════════════════════════════════
     //  TAB SWITCHING — two-level (category → sub-tab)

@@ -24,7 +24,13 @@ _DispatchBridgeCall(method, args)
         case "MasterEnableMonitor":
             SetTimer(MasterEnableMonitor, -1)
         case "PageReady":
-            ; No-op: NavigationCompleted already handles initial push
+            MasterPageReady()
+        case "MasterUiResponse":
+            if (args.Length >= 1)
+                MasterBridgeTrace("ui-received " args[1])
+        case "MasterUiError":
+            if (args.Length >= 1)
+                MasterBridgeTrace("ui-error " SubStr(args[1], 1, 240))
         case "ToggleRadar":
             SetTimer(ToggleRadar, -1)
         case "TogglePlayerHud":

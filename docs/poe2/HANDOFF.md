@@ -1,5 +1,33 @@
 # Handoff — 2026-12-13
 
+## Update — 2026-12-14: translated menu froze the launcher; fixed and runtime-verified
+
+The user was right: the freeze began after the PT-BR menu localization work. Two issues introduced in the attempted fix sequence are corrected. First, I replaced the existing asynchronous `WebViewExec` delivery with a synchronous `chrome.webview.hostObjects.sync` poll. That new channel was not entered by the installed WebView and was removed. Results/progress/logs now use the app's established asynchronous `ExecuteScriptAsync` route with JSON-safe serialization. Second, `pt-br-secondary-menu.js` observed the entire document body; the live launcher kept that observer busy and its main JS thread stopped responding. The translator now only scans/refreshes its menu roots on startup and after clicks/changes inside those roots; no document-wide MutationObserver remains.
+
+Evidence: controlled A/B launch with the localization script omitted loaded 21 cards, accepted the catalog/status callbacks and enabled controls; with the script enabled plus its MutationObserver the DOM probe timed out after 3 seconds; with the observer removed, the actual portable WebView loaded all 21 cards and returned status with controls enabled. After the final source cleanup, package 0.45.13.43 is built and synced to `B:\Mods\POE2\dist\portable`, and the Desktop shortcut targets it. Final launch log must show `ui-received "catalog"` and `ui-received "status"`; no UI probe or game patch action is included in the final build. Full tests: 44 engine, 19 backend, 3 binding, 8 automation safety, 24 UI, bridge/window AHK checks and diff whitespace check. No game patch/restore, monitor, or game launch was performed; all automation remains untouched.
+
+Next: check the latest tail of `B:\Mods\POE2\dist\portable\state\launcher-bridge.log` for catalog/status receipts after the final clean build, then let the user confirm the app window responds. Do not use visual inspection as the only test; rely on the DOM/runtime logs. Do not merge PR #2 without required independent review. Current branch remains `feature/portable-ptbr-panel`, with local uncommitted changes.
+
+## Update — 2026-12-14: Automation button opened the wrong panel
+
+The main-screen `Automation` button was wired to category `game`, so it displayed the general Game tab instead of the secondary panel's Automation settings. It now routes to `config` and selects `automation`, with a regression test that checks both transitions. UI tests pass 24/24. App 0.45.13.44 is packaged and synchronized to the portable folder and Desktop shortcut; no patch operation or game launch was performed. The user should confirm the Automation tab appears on this build.
+
+## Update — 2026-12-14: align secondary panel styling
+
+Expanded the shared graphite/slate/blue theme across all secondary categories, subtabs, sections, cards, toolbars, tables, forms and dialogs. The launcher body now has a shared theme class so typography and tokens match on both the first panel and the secondary panel; success/warning/error colors stay semantic. The Automation/Config route and behavior are unchanged. Version 0.45.13.46 is packaged for the portable folder and desktop shortcut.
+
+## Historical blocker — launcher stuck on “Carregando opções…” (2026-12-13; resolved above)
+
+Observed in the actual portable app at `B:\Mods\POE2\dist\portable`: versions .22 through .28 still launch into an empty card area, keep all controls disabled and remain on “Carregando opções…” after 10 seconds. This is not a normal loading delay. The backend catalog completes successfully with `ok: true` and 21 patches, but none of the tested AHK→WebView result paths updated the live page. The app is currently installed at .28; the desktop shortcut points to it. No game patches were applied and no game file was touched. Automation and all patch switches remain OFF.
+
+Runtime evidence in `state\launcher-bridge.log`: `page-ready`, `request catalog`, `dispatch catalog`, then a result delivery attempt, without a matching `ui-received "catalog"`; accessibility confirms the loading state persists. Experiments tried native `PostWebMessageAsJson`/`AsString`, direct `ExecuteScriptAsync`, synchronous script execution (which timed out), and deferring script delivery out of the polling callback. None fixed the runtime behavior. Stop here rather than report success.
+
+All project verification passes on the current worktree (.NET: 44 engine + 19 backend tests; AHK binding 3, automation safety 8, bridge and window tests; UI 23). Passing unit/contract tests do not prove runtime delivery. The regression test needs a real WebView host fixture or a reproducible harness that exercises the callback end-to-end before another patch is considered fixed.
+
+Next: inspect WebView2/AutoHotkey callback wiring and reproduce an AHK→UI status-text update independent of the backend; then deliver the catalog result through the verified channel. Test on the portable app, requiring all 21 cards, enabled controls, and a successful status response. Keep every switch OFF and do not touch the game's files. Only then commit/push this hotfix to the existing draft PR #2; do not merge.
+
+Hotfix target remains the existing open draft PR #2 on `feature/portable-ptbr-panel`. The current uncommitted bridge experiments are not ready to push. Do not merge without the required independent review.
+
 ## Portable migration, PT-BR secondary menu and PR preparation — latest
 
 Current branch in the attached feature worktree: `feature/portable-ptbr-panel`, based on `development` at `6133982`. The repo root `B:\Mods\POE2` was kept untouched; edits are isolated in `C:\Users\Desktop\.codex\worktrees\portable-ptbr\poe2-master`.

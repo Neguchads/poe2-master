@@ -24,6 +24,10 @@ Goal: one Redux-inspired application for tiny-compatible patch options, PoeRedux
 - [x] Explicit migrated-profile startup restores saved preferences/applied selections without starting monitor. Full eight-option tiny selection and all 69 colors preserved.
 - [x] Verify main-window controls in package 0.45.13.12 and preserve the existing local profile/data hashes.
 - [x] Translate all PoEformance configuration subtabs and rename the main route to Automation; DOM assertions cover static and dynamically rendered labels.
+- [x] Fix translated-menu startup stall: scope translation to secondary-menu roots and refresh dynamic labels after user navigation/settings actions instead of observing the whole live DOM. Real portable WebView reports all 21 cards and enables controls; see HANDOFF.
+- [x] Route the main-screen Automation button to the secondary panel's Configurações → Automação submenu, not the general Game category.
+- [x] Unify secondary-panel section cards, navigation tabs, controls and spacing with the main launcher's graphite/blue design.
+- [x] Apply shared colors and typography across every secondary category, submenu, dialog, table and form control.
 - [ ] Complete portable migration: current app and Desktop shortcut are in `B:\Mods\POE2\dist\portable`; 5,057 app files and 270 state files were SHA-256 verified. The original AppData copies remain because this session has read-only ACLs; remove them later from Windows after confirming the portable launcher works.
 - [x] Open draft PR #2 to `development` with patch-recovery, window-controls, localization and portable-storage changes. Keep open until independent review and remaining runtime checks; this session did not merge it.
 - [ ] Perform the in-game visual check after the user signs into Steam; keep AutoPilot and AutoFlask off.
