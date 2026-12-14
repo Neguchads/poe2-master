@@ -100,6 +100,7 @@ MasterFindLastLog(basePath := "")
     return latest
 }
 
+
 ; Enables the existing live monitor in this same window. Startup stays free of
 ; process attachment until explicitly requested; automated inputs remain off.
 MasterEnableMonitor()

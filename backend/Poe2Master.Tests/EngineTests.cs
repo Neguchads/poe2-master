@@ -170,22 +170,42 @@ public class EngineTests
     public void InterruptedRestoreKeepsBackupHashesForAnotherRestoreAttempt()
     {
         const string path = "metadata/effects/spells/example.ao";
-        var files = new Dictionary<string,byte[]> {
-            [path] = SyntheticGame.Utf16("SoundEvents\r\n{\r\n sound = yes\r\n}\r\nRender {}")
-        };
-        using var game = new SyntheticGame(files);
-        game.Use(i => PatchRunner.Run(i, Engine.Select([new("skill-sounds")]), PoeGame.PoE2));
+        var original = Encoding.UTF8.GetBytes("original bytes");
+        var patched = Encoding.UTF8.GetBytes("patched bytes");
+        var directory = Path.Combine(Path.GetTempPath(), "poe2-backup-retry-tests", Guid.NewGuid().ToString("N"));
+        var previous = BackupStore.BackupDirectory;
+        try
+        {
+            BackupStore.BackupDirectory = directory;
+            var store = BackupStore.Open(PoeGame.PoE2);
+            using (var session = store.BeginSession())
+            {
+                session.Add(path, original);
+                Assert.True(session.Commit());
+                store.AddArchive(session.ArchivePath);
+            }
+            store.RecordWrite(path, new BackupEntry { Archive = Path.GetFileName(store.Archives[0]), Original = BackupStore.Hash(original) }, BackupStore.Hash(patched));
+            store.Save();
+            store.CloseArchives();
 
-        // This is the durable backup state written before the index. If index.Save then fails,
-        // the next restore must still recognise the bundle's patched hash.
-        var store = BackupStore.Open(PoeGame.PoE2);
-        store.RecordRestorePending(path, BackupStore.Hash(files[path]));
-        store.Save();
-        store.CloseArchives();
+            // Persist a restore hash before the bundle/index save, as PatchRunner does.
+            var pending = BackupStore.Open(PoeGame.PoE2);
+            pending.RecordRestorePending(path, BackupStore.Hash(original));
+            pending.Save();
+            pending.CloseArchives();
 
-        game.Use(i => PatchRunner.Restore(i, PoeGame.PoE2));
-        Assert.Equal(files, game.ReadAll());
-        Assert.True(BackupStore.HasBackup(PoeGame.PoE2));
+            var retry = BackupStore.Open(PoeGame.PoE2);
+            var entry = Assert.IsType<BackupEntry>(retry.Find(path));
+            Assert.True(entry.Wrote(BackupStore.Hash(original)));
+            Assert.True(entry.Wrote(BackupStore.Hash(patched)));
+            Assert.Equal(original, retry.ReadOriginal(path));
+            retry.CloseArchives();
+        }
+        finally
+        {
+            BackupStore.BackupDirectory = previous;
+            if (Directory.Exists(directory)) Directory.Delete(directory, true);
+        }
     }
 
     [Fact]

@@ -166,4 +166,21 @@ public class BackupFlowTests
         Assert.Equal([camera], result.PatchesThatFoundNothing);
         Assert.Equal(0, result.FilesWritten);
     }
+    [Fact]
+    public void InterruptedIndexRestoreCanBeRetriedFromThePreservedOriginal()
+    {
+        const string path = "metadata/ui/loadingstate/loadingscreen.ui";
+        var original = SyntheticGame.Utf16("<DEFINITIONS>\r\nbegin Frame\r\n\tid = x;\r\nend\r\n");
+        using var game = new SyntheticGame(new Dictionary<string, byte[]> { [path] = original });
+        game.Use(index => PatchRunner.Run(index, [new LoadingScreen()], PoeGame.PoE2));
+
+        var pending = BackupStore.Open(PoeGame.PoE2);
+        pending.RecordRestorePending(path, BackupStore.Hash(original));
+        pending.Save();
+        pending.CloseArchives();
+
+        game.Use(index => PatchRunner.Restore(index, PoeGame.PoE2), parsePaths: false);
+        Assert.Equal(original, game.ReadAll()[path]);
+        Assert.True(BackupStore.HasBackup(PoeGame.PoE2));
+    }
 }

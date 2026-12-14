@@ -116,6 +116,24 @@ test('monitor starts only through its explicit button',()=>{
   d.getElementById('master-monitor').click();assert.equal(requests.filter(r=>r.method==='MasterEnableMonitor').length,1);
 });
 
+test('game panel quick setup calls radar, map and loot filters without enabling combat automation',()=>{
+  const {w,d,requests}=setup();
+  const ids=['tog-radar','tog-maphack','rf-normal','rf-rare','rf-boss','rf-chests','ef-enemy','ef-chest','lt-enabled'];
+  const methods={'tog-radar':['ToggleRadar'],'tog-maphack':['ToggleMapHack'],'rf-normal':['SetRadarFilter','normal'],'rf-rare':['SetRadarFilter','rare'],'rf-boss':['SetRadarFilter','boss'],'rf-chests':['SetRadarFilter','chests'],'ef-enemy':['SetEntityFilter','enemy'],'ef-chest':['SetEntityFilter','chest'],'lt-enabled':['SetLootConfig','enabled']};
+  for(const id of ids){const input=d.createElement('input');input.type='checkbox';input.id=id;input.addEventListener('change',event=>{const [method,arg]=methods[id];requests.push({method,args:arg?[arg,event.target.checked]:[event.target.checked]});});d.body.append(input);}
+  d.getElementById('master-live-enable').click();
+  assert.equal(requests.filter(r=>r.method==='MasterEnableMonitor').length,1);
+  for(const method of ['ToggleRadar','ToggleMapHack'])assert.equal(requests.filter(r=>r.method===method).length,1,method);
+  for(const name of ['normal','rare','boss','chests'])assert.ok(requests.some(r=>r.method==='SetRadarFilter'&&r.args[0]===name&&r.args[1]));
+  for(const name of ['enemy','chest'])assert.ok(requests.some(r=>r.method==='SetEntityFilter'&&r.args[0]===name&&r.args[1]));
+  assert.ok(requests.some(r=>r.method==='SetLootConfig'&&r.args[0]==='enabled'&&r.args[1]));
+  assert.equal(requests.some(r=>/AutoPilot|AutoFlask|Combat/.test(r.method)),false);
+  const header={poeRunning:true,isConnected:true,connected:true,paused:false,radarEnabled:true,mapHack:true,radar:{normal:true,rare:true,boss:true,chests:true},entityFilter:{enemy:true,chest:true},loot:{enabled:true}};
+  w.masterSyncQuickToggles(header);w.masterUpdateOverlayState({allowed:false,largeMapOpen:false,hideReason:''});
+  assert.match(d.getElementById('master-live-hint').textContent,/Pressione Tab/);
+  d.querySelector('[data-master-quick="map"]').click();
+  assert.equal(requests.filter(r=>r.method==='ToggleMapHack').length,2);
+});
 test('successful Apply immediately updates the explicitly loadable selection',()=>{
   const {w,d,requests}=setup();d.querySelector('[data-patch="camera"] input').click();
   d.querySelector('#master-details input[type="number"]').value='9';d.getElementById('master-apply').click();
@@ -196,6 +214,14 @@ test('live progress and log messages reach their UI handlers',()=>{
   assert.match(d.getElementById('master-operation-status').textContent,/Leitura de progresso/);
   w.masterLogsReceive({ok:true,logs:'{"level":"error","moduleId":"camera","message":"arquivo falhou"}'});
   assert.match(d.getElementById('master-log-content').textContent,/arquivo falhou/);
+});
+
+test('updateDebugPanels encaminha o estado real do overlay às dicas do radar',()=>{
+  const source=gamePanelHtml;
+  const overlayStart=source.indexOf('const overlay = data.overlay || {};');
+  assert.notEqual(overlayStart,-1,'updateDebugPanels deve ler data.overlay');
+  const callback=source.indexOf('window.masterUpdateOverlayState(overlay)',overlayStart);
+  assert.ok(callback>overlayStart&&callback-overlayStart<240,'o estado do overlay precisa chegar ao callback do painel principal');
 });
 
 test('backend failure without module results clears running cards as unconfirmed',()=>{

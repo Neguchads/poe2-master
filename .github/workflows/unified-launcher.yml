@@ -21,7 +21,7 @@ jobs:
       - name: Build guarded backend
         run: dotnet publish backend/Poe2Master.Backend -c Release -r win-x64 --self-contained true -o backend/publish
       - name: Portable contracts (no proprietary Oodle DLL)
-        run: dotnet test backend/Poe2Master.Tests -c Release --filter 'FullyQualifiedName!~MixedTinyAndReduxApplyRestoreReturnsOriginalBytes&FullyQualifiedName!~PatchTransformFailureIdentifiesTheModule&FullyQualifiedName!~InterruptedRestoreKeepsBackupHashesForAnotherRestoreAttempt'
+        run: dotnet test backend/Poe2Master.Tests -c Release --filter 'FullyQualifiedName!~MixedTinyAndReduxApplyRestoreReturnsOriginalBytes&FullyQualifiedName!~PatchTransformFailureIdentifiesTheModule'
       - name: UI defaults, explicit activation and JSON contract
         working-directory: ui
         run: |

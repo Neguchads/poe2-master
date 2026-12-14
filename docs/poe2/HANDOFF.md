@@ -1,4 +1,26 @@
-# Handoff — 2026-12-13
+# Handoff — 2026-12-14
+
+## Update — 2026-12-14: branch consolidation and radar state bridge
+
+Goal: consolidate the repository and GitHub to three permanent branches (`main`, `development`, `tests`) and integrate all open PRs into `development`.
+
+Current checkout: `C:\Users\Desktop\.codex\worktrees\portable-ptbr\poe2-master`, branch `feature/portable-ptbr-panel`; merge in progress with `feature/radar-panel-integration` (`MERGE_HEAD=edc4ebcb6912ff7897738c81261789c0aea69698`). `B:\Mods\POE2` is clean on the radar integration branch; `D:\IA\Projects\poe2-master` is clean on `master`. Do not delete or move these worktrees until the feature merge is committed and all PR commits are integrated.
+
+PR #1 is merged. PR #2 remains a draft and GitHub's existing check is red on the previously pushed head; push the locally verified merge and wait for its new check. Current GitHub branch names are `master`, `development`, and `feature/portable-ptbr-panel`; `development` is not the default. The temporary radar branch exists only locally. After PR #2 is merged, set the default to `main`, create `tests` from the updated `development`, then delete obsolete/temporary branches and worktrees after confirming clean status and integrated commits.
+
+Fixes in the current uncommitted merge: removed the duplicate `MasterJobsPath()` from the staged result, repaired two malformed JavaScript comments, and forwarded `data.overlay` in `updateDebugPanels()` to `masterUpdateOverlayState()` so radar context hints reflect live AHK state. Added a regression check for that route. Independent reviewer confirmed no AutoPilot/AutoFlask activation from quick setup and ran 17 portable tests; final review of the staged diff is pending.
+
+Verification on current source in the feature worktree: `scripts/verify-launcher.ps1` passed (45 engine, 19 backend, 3 binding, 8 automation safety, 31 UI, AHK bridge/window checks, whitespace). The changed HTML inline JavaScript passed parser validation. No game patch, restore, monitor, or in-game radar test was performed. Serena MCP was unavailable (transport closed); used focused `rg` navigation as fallback.
+
+Next: stage intended files and inspect the complete index; obtain independent reviewer sign-off on that staged diff; commit the resolved merge, push the PR head, update its description with verification and limitations, and wait for green CI before squash-merging to `development`. Then consolidate branches/worktrees and finish the log below.
+
+## Verification log
+
+See local-only `logs/verification/2026-12-14-branch-consolidation/verification.md` for exact commands, scenarios, and branch inventory. Update it after GitHub merge and branch cleanup.
+
+---
+
+## Earlier updates
 
 ## Update — 2026-12-14: translated menu froze the launcher; fixed and runtime-verified
 

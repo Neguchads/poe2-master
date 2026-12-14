@@ -9,9 +9,11 @@
     'Entities': 'Entidades', 'Skills & Buffs': 'Habilidades e bônus', 'Inventory': 'Inventário',
     'Watchlist': 'Lista de observação', 'Groups': 'Grupos', 'Alerts': 'Alertas', 'Loot': 'Coleta',
     'Live': 'Ao vivo', 'Tools': 'Ferramentas', 'UI Browser': 'Navegador da interface',
-    'Memory Diff': 'Comparação de memória', 'Dissector': 'Analisador', 'Custom Hotkeys': 'Atalhos personalizados',
+    'Click to visit': 'Clique para abrir o projeto', 'Picks up ground items': 'Coleta itens no chão', 'Read the in-game skill-bar key bindings (per-slot Displayed Text), fill the Hotkeys-tab skill slots, and show the detected slot→key mapping': 'Lê os atalhos da barra de habilidades do jogo (texto exibido por tecla), preenche os espaços de habilidade na aba Atalhos e mostra o mapeamento detectado.', 'Current run': 'Mapa atual', 'Memory Diff': 'Memória', 'Dissector': 'Analisador', 'Custom Hotkeys': 'Atalhos personalizados',
     'General': 'Geral', 'Automation': 'Automação', 'Overlay': 'Sobreposição', 'Vitals': 'Indicadores vitais',
-    'Filters': 'Filtros', 'Debug': 'Diagnóstico', 'Maximize': 'Maximizar', 'Close': 'Fechar',
+    'Filters': 'Filtros', 'Debug': 'Diagnóstico', 'RE': 'Diagnóstico', 'Disconnected': 'Desconectado', 'Maximize': 'Maximizar', 'Close': 'Fechar',
+    'Suppressed in town / hideout. One consolidated alert per tick for the highest-severity match.': 'Desativados na cidade ou no refúgio. Cada atualização mostra um único alerta, referente à correspondência de maior gravidade.',
+    'Enable entity alerts': 'Ativar alertas de entidades',
     'Always on top': 'Manter sempre no topo', 'Pick a color': 'Escolha uma cor', 'Cancel': 'Cancelar',
     'OK': 'OK', 'Status': 'Status', 'PoE2': 'PoE2', 'Toggles': 'Controles', 'Debug Mode': 'Modo de diagnóstico',
     'Pause Updates': 'Pausar atualizações', 'NPC Watch Auto-Sync': 'Sincronização automática de NPCs observados',
@@ -78,7 +80,7 @@
     "Export this bar's visibility to hotkeys_export/": 'Exportar a visibilidade desta barra para hotkeys_export/',
     'Import visibility from a JSON file in hotkeys_export/': 'Importar visibilidade de um arquivo JSON em hotkeys_export/',
     '📷 Reset Baseline (close panels': '📷 Redefinir referência (feche os painéis',
-    'No blacklisted items': 'Nenhum item na lista de bloqueio', 'No discovery data yet': 'Ainda não há dados de detecção',
+    'No blacklisted items': 'Nenhum item na lista de bloqueio', 'No hotkey groups yet. Click “+ Add Group”.': 'Ainda não há grupos de atalhos. Clique em “+ Adicionar grupo”.', 'No discovery data yet': 'Ainda não há dados de detecção',
     'Toggle Debug': 'Alternar diagnóstico', 'Toggle AutoPilot — unified explore + combat (F10)': 'Alternar piloto automático — exploração e combate (F10)',
     'Toggle Atlas Overlay': 'Alternar sobreposição do Atlas', 'Overlay visibility scope': 'Escopo de exibição da sobreposição',
     'Refresh tree from live game': 'Atualizar árvore com dados do jogo',
@@ -99,6 +101,7 @@
   };
 
   const fragments = [
+    ['Picks up ground items', 'Coleta itens no chão'],
     ['Exposes a small HTTP API on', 'Disponibiliza uma pequena API HTTP em'],
     ['so the bundled MCP server (', 'para que o servidor MCP incluído ('],
     [') can let an AI assistant read live game state and change settings. Loopback only; off by default — restart the app after enabling.', ') permita que um assistente de IA leia o estado do jogo e altere configurações. Acesso apenas local; desativado por padrão — reinicie o aplicativo após ativar.'],
@@ -140,8 +143,8 @@
     return value.replace(new RegExp(pattern, 'g'), to);
   }
   const normalizedTranslations = Object.fromEntries(Object.entries(translations).map(([k, v]) => [k.replace(/\s+/g, ' ').trim(), v]));
-  function translateTextNode(node) {
-    if (!node.parentElement || !node.parentElement.closest(scopes.join(','))) return;
+  function translateTextNode(node, explicitRoot = null) {
+    if (!node.parentElement || (!node.parentElement.closest(scopes.join(',')) && !explicitRoot?.contains(node.parentElement))) return;
     const raw = node.nodeValue;
     const trimmed = raw.trim();
     if (!trimmed) return;
@@ -158,9 +161,9 @@
   function translateElement(root) {
     if (!(root instanceof Element)) return;
     const scope = root.matches(scopes.join(',')) ? root : root.closest(scopes.join(','));
-    if (!scope) return;
+    const explicitRoot = scope ? null : root;
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    while (walker.nextNode()) translateTextNode(walker.currentNode);
+    while (walker.nextNode()) translateTextNode(walker.currentNode, explicitRoot);
     for (const el of [root, ...root.querySelectorAll('*')]) {
       for (const attr of ['title', 'aria-label', 'placeholder', 'data-tip']) {
         const value = el.getAttribute(attr);
@@ -175,6 +178,9 @@
     }
   }
 
+  window.poE2TranslateElement = translateElement;
+  window.poE2TranslateActiveView = () => document.querySelectorAll([...scopes, '.tab-panel.active'].join(',')).forEach(translateElement);
+
   function start() {
     const roots = [...document.querySelectorAll(scopes.join(','))];
     roots.forEach(translateElement);
@@ -183,11 +189,11 @@
     // continuously and the observer starved the launcher's own event loop.
     let refreshQueued = false;
     const refreshAfterInteraction = event => {
-      if (!(event.target instanceof Element) || !event.target.closest(scopes.join(',')) || refreshQueued) return;
+      if (!(event.target instanceof Element) || !event.target.closest([...scopes, '.tab-panel.active'].join(',')) || refreshQueued) return;
       refreshQueued = true;
       window.setTimeout(() => {
         refreshQueued = false;
-        roots.forEach(translateElement);
+        window.poE2TranslateActiveView();
       }, 0);
     };
     document.addEventListener('click', refreshAfterInteraction, true);
