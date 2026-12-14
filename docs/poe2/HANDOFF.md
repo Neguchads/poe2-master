@@ -1,4 +1,102 @@
-# Handoff — 2026-12-13
+# Handoff — 2026-12-14
+
+## Update — 2026-12-14: branch consolidation and radar state bridge
+
+Goal: consolidate the repository and GitHub to three permanent branches (`main`, `development`, `tests`) and integrate all open PRs into `development`.
+
+Current checkout: `C:\Users\Desktop\.codex\worktrees\portable-ptbr\poe2-master`, branch `feature/portable-ptbr-panel`; merge in progress with `feature/radar-panel-integration` (`MERGE_HEAD=edc4ebcb6912ff7897738c81261789c0aea69698`). `B:\Mods\POE2` is clean on the radar integration branch; `D:\IA\Projects\poe2-master` is clean on `master`. Do not delete or move these worktrees until the feature merge is committed and all PR commits are integrated.
+
+PR #1 is merged. PR #2 remains a draft and GitHub's existing check is red on the previously pushed head; push the locally verified merge and wait for its new check. Current GitHub branch names are `master`, `development`, and `feature/portable-ptbr-panel`; `development` is not the default. The temporary radar branch exists only locally. After PR #2 is merged, set the default to `main`, create `tests` from the updated `development`, then delete obsolete/temporary branches and worktrees after confirming clean status and integrated commits.
+
+Fixes in the current uncommitted merge: removed the duplicate `MasterJobsPath()` from the staged result, repaired two malformed JavaScript comments, and forwarded `data.overlay` in `updateDebugPanels()` to `masterUpdateOverlayState()` so radar context hints reflect live AHK state. Added a regression check for that route. Independent reviewer confirmed no AutoPilot/AutoFlask activation from quick setup and ran 17 portable tests; final review of the staged diff is pending.
+
+Verification on current source in the feature worktree: `scripts/verify-launcher.ps1` passed (45 engine, 19 backend, 3 binding, 8 automation safety, 31 UI, AHK bridge/window checks, whitespace). The changed HTML inline JavaScript passed parser validation. No game patch, restore, monitor, or in-game radar test was performed. Serena MCP was unavailable (transport closed); used focused `rg` navigation as fallback.
+
+Next: stage intended files and inspect the complete index; obtain independent reviewer sign-off on that staged diff; commit the resolved merge, push the PR head, update its description with verification and limitations, and wait for green CI before squash-merging to `development`. Then consolidate branches/worktrees and finish the log below.
+
+## Verification log
+
+See local-only `logs/verification/2026-12-14-branch-consolidation/verification.md` for exact commands, scenarios, and branch inventory. Update it after GitHub merge and branch cleanup.
+
+---
+
+## Earlier updates
+
+## Update — 2026-12-14: translated menu froze the launcher; fixed and runtime-verified
+
+The user was right: the freeze began after the PT-BR menu localization work. Two issues introduced in the attempted fix sequence are corrected. First, I replaced the existing asynchronous `WebViewExec` delivery with a synchronous `chrome.webview.hostObjects.sync` poll. That new channel was not entered by the installed WebView and was removed. Results/progress/logs now use the app's established asynchronous `ExecuteScriptAsync` route with JSON-safe serialization. Second, `pt-br-secondary-menu.js` observed the entire document body; the live launcher kept that observer busy and its main JS thread stopped responding. The translator now only scans/refreshes its menu roots on startup and after clicks/changes inside those roots; no document-wide MutationObserver remains.
+
+Evidence: controlled A/B launch with the localization script omitted loaded 21 cards, accepted the catalog/status callbacks and enabled controls; with the script enabled plus its MutationObserver the DOM probe timed out after 3 seconds; with the observer removed, the actual portable WebView loaded all 21 cards and returned status with controls enabled. After the final source cleanup, package 0.45.13.43 is built and synced to `B:\Mods\POE2\dist\portable`, and the Desktop shortcut targets it. Final launch log must show `ui-received "catalog"` and `ui-received "status"`; no UI probe or game patch action is included in the final build. Full tests: 44 engine, 19 backend, 3 binding, 8 automation safety, 24 UI, bridge/window AHK checks and diff whitespace check. No game patch/restore, monitor, or game launch was performed; all automation remains untouched.
+
+Next: check the latest tail of `B:\Mods\POE2\dist\portable\state\launcher-bridge.log` for catalog/status receipts after the final clean build, then let the user confirm the app window responds. Do not use visual inspection as the only test; rely on the DOM/runtime logs. Do not merge PR #2 without required independent review. Current branch remains `feature/portable-ptbr-panel`, with local uncommitted changes.
+
+## Update — 2026-12-14: Automation button opened the wrong panel
+
+The main-screen `Automation` button was wired to category `game`, so it displayed the general Game tab instead of the secondary panel's Automation settings. It now routes to `config` and selects `automation`, with a regression test that checks both transitions. UI tests pass 24/24. App 0.45.13.44 is packaged and synchronized to the portable folder and Desktop shortcut; no patch operation or game launch was performed. The user should confirm the Automation tab appears on this build.
+
+## Update — 2026-12-14: align secondary panel styling
+
+Expanded the shared graphite/slate/blue theme across all secondary categories, subtabs, sections, cards, toolbars, tables, forms and dialogs. The launcher body now has a shared theme class so typography and tokens match on both the first panel and the secondary panel; success/warning/error colors stay semantic. The Automation/Config route and behavior are unchanged. Version 0.45.13.46 is packaged for the portable folder and desktop shortcut.
+
+## Historical blocker — launcher stuck on “Carregando opções…” (2026-12-13; resolved above)
+
+Observed in the actual portable app at `B:\Mods\POE2\dist\portable`: versions .22 through .28 still launch into an empty card area, keep all controls disabled and remain on “Carregando opções…” after 10 seconds. This is not a normal loading delay. The backend catalog completes successfully with `ok: true` and 21 patches, but none of the tested AHK→WebView result paths updated the live page. The app is currently installed at .28; the desktop shortcut points to it. No game patches were applied and no game file was touched. Automation and all patch switches remain OFF.
+
+Runtime evidence in `state\launcher-bridge.log`: `page-ready`, `request catalog`, `dispatch catalog`, then a result delivery attempt, without a matching `ui-received "catalog"`; accessibility confirms the loading state persists. Experiments tried native `PostWebMessageAsJson`/`AsString`, direct `ExecuteScriptAsync`, synchronous script execution (which timed out), and deferring script delivery out of the polling callback. None fixed the runtime behavior. Stop here rather than report success.
+
+All project verification passes on the current worktree (.NET: 44 engine + 19 backend tests; AHK binding 3, automation safety 8, bridge and window tests; UI 23). Passing unit/contract tests do not prove runtime delivery. The regression test needs a real WebView host fixture or a reproducible harness that exercises the callback end-to-end before another patch is considered fixed.
+
+Next: inspect WebView2/AutoHotkey callback wiring and reproduce an AHK→UI status-text update independent of the backend; then deliver the catalog result through the verified channel. Test on the portable app, requiring all 21 cards, enabled controls, and a successful status response. Keep every switch OFF and do not touch the game's files. Only then commit/push this hotfix to the existing draft PR #2; do not merge.
+
+Hotfix target remains the existing open draft PR #2 on `feature/portable-ptbr-panel`. The current uncommitted bridge experiments are not ready to push. Do not merge without the required independent review.
+
+## Portable migration, PT-BR secondary menu and PR preparation — latest
+
+Current branch in the attached feature worktree: `feature/portable-ptbr-panel`, based on `development` at `6133982`. The repo root `B:\Mods\POE2` was kept untouched; edits are isolated in `C:\Users\Desktop\.codex\worktrees\portable-ptbr\poe2-master`.
+
+Portable app is installed at `B:\Mods\POE2\dist\portable`; Desktop shortcut `C:\Users\Desktop\Desktop\PoE2 Master - teste.lnk` targets its `Launcher.cmd`. Copied the full prior install (5,057 files / 464.8 MiB) and checked every SHA-256 before syncing the new 0.45.13.13 package over it. Migrated `%LOCALAPPDATA%\poe2-master` into `dist\portable\state` (270 files / 805.3 MiB) and verified every hash; the old `retry-apply-1922cc426c3c4f4997aa76cc2454573b` marker is preserved so the app remains fail-closed. User configs, profiles, logs, backup archives, loot price table, WAV and upstream cache came along in the old-install transfer. WebView2 persistent data is explicitly set to `state\webview2`.
+
+The portable launcher was opened from `B:`. A screenshot showed the updated main window, **Automation** route, translated main control labels, all patch cards OFF and the Logs area. No patch, monitor, game launch or game-file write was issued. The app reports “Executando status...” at capture time; live game connection was not established. Computer-use detected manual input before the secondary Configurações page could be opened, so full visual confirmation of that page is still pending. DOM coverage passed for translated navigation, AutoPilot labels and dynamic Loot label; source helper covers the remaining tabs/sections.
+
+The old app folder `C:\Users\Desktop\AppData\Local\Programs\PoE2Master\0.45.13.5-test` and state folder `C:\Users\Desktop\AppData\Local\poe2-master` remain because the execution identity has read-only ACLs there and this session's approval policy forbids requesting elevation. They were copied and hash-verified; do not delete them from this session. User can remove these two old app-owned folders in Explorer after accepting the portable copy. Do not remove unrelated tiny/Poeformance installations. The portable copy retains all data independently.
+
+`scripts/verify-launcher.ps1` passed: 44 PoeRedux tests, 19 backend tests, 3 binding regressions, 8 automation-safety cases, 22 UI tests, bridge/window AHK checks, and `git diff --check`. `scripts/build-launcher.ps1 -Package` produced 0.45.13.13; `scripts/sync-portable.ps1` synchronized it and reset the Desktop shortcut. Verification details: `logs/verification/2026-12-13-portable-ptbr/verification.md`.
+
+PR #2 is open as a draft: `https://github.com/Neguchads/poe2-master/pull/2`, head `47b371d` on `feature/portable-ptbr-panel`, base `development` at `6133982`. Stage-only common-secret-pattern scan found no matches; Gitleaks is not installed. PR is attached to this chat. Do not merge: project policy requires an independent review, and higher-priority session instructions prohibit spawning agents. The independent review and final visual page check remain pending. The PR body records exact test counts, migration limits and no-game-write status.
+
+First continuation command: `git status --short --branch` in the feature worktree; then continue with a non-destructive visual review when the user is not interacting, and request independent review through the repository's normal reviewer flow before any merge. Old AppData source copies remain pending manual cleanup due this session's read-only ACL.
+
+## Main launcher drag and maximize controls
+
+The launcher title/brand is an explicit drag handle with a tooltip; double-clicking it also maximizes/restores. Added a visible maximize/restore square button beside Minimize, using the existing `WinMaximize` bridge action and reflecting the current window state. Synced `ui/index.html`, `ui/master-launcher.js`, and `ui/master-launcher.css` into the test app with SHA-256 matches; prior UI files are backed up under `backups/ui-before-drag-maximize-*`. `node --check` and `git diff --check` passed. Test app is open; PoE2 remains closed. No interaction-level drag/maximize verification was performed.
+
+## Progress file replacement race — fixed; selected patches applied
+
+The user's apply attempt failed because `OperationJournal.WriteProgress` atomically replaced `progress.json` while the AHK poller had that file open. Windows returned access denied from `File.Move` during `PatchRunner.ReadAndDecide`, before bundle writes. `WriteProgress` now retries transient `IOException`/`UnauthorizedAccessException` while the destination exists, for up to one second. Added a regression test that holds the progress file open for 100 ms; backend integration tests passed 18/18. After clearing the interrupted marker, the exact 12-patch request from the user's failed apply was reapplied successfully: 387,062 files written, no not-found patches, no pending marker. Final read-only status confirms backup available, 12 patches recorded, and game closed. The user-selected `black-screen` patch is included and intentionally hides scenery. PoE2 Master is open in launcher-only mode; click “Carregar seleção aplicada” to show the applied cards. SDK 10.0.405 remains local at `C:/Users/Desktop/.codex/tools/dotnet10`; .NET 8 untouched. The previous backend is preserved in the test app's `backups/` directory.
+
+## Main Patches window controls — app 0.45.13.12
+
+The user clarified that Minimize, Bandeja (tray), Configurações and Fechar must all be available on the first Patches screen. Added labeled Minimize and Bandeja buttons plus a Configurações route to the main header. The existing × close button remains visible and now has an explicit accessible label. Window controls remain enabled while a patch operation is busy. Configurações switches into the existing themed config panel; the return-to-Patches route remains available.
+
+Validation: `scripts/verify-launcher.ps1` passed (44 engine, 16 integration, 3 binding, 8 automation safety, startup/async bridge checks, MasterBridgeTests, PanelWindowTests, 21 UI tests and whitespace). The UI suite was rerun after adding explicit coverage for the initial-screen close button and all 21 tests passed. Runtime app 0.45.13.12 was opened from the local test installation. Its accessibility tree exposed Minimizar, Bandeja, Configurações and Fechar on the Patches screen; clicking Configurações switched to the existing graphite/blue settings view, whose screenshot showed the return route. AHK tests verified taskbar minimize and tray hide/restore. No live minimization/tray click was performed after manual input was detected. The game was not running and no game patch operation was started.
+
+The package was built at `dist/PoE2-Master-20261213-172750` and synced into `C:/Users/Desktop/AppData/Local/Programs/PoE2Master/0.45.13.5-test`. SHA-256 matched for 533 protected local files across data, profiles, logs, sounds, upstream cache, backups and personal INI/MCP files. The app is currently open; the next live test can be done from this window. Branch `development`, base HEAD `6133982`; changes remain uncommitted. AutoPilot/AutoFlask were not activated. Verification record: `logs/verification/2026-12-13-main-window-controls/verification.md`.
+
+Pending separate acceptance: user should sign into Steam manually and enter a town/hideout for the in-game overlay test. Keep AutoPilot and AutoFlask off.
+
+## Panel window controls and live-test setup — app 0.45.13.10
+
+The development worktree is B:/Mods/POE2 on branch development at 6133982 before these local edits. Root status was clean before the task. The user reported the game panel staying above other windows, a non-working minimize button, no tray minimize, and unclear Settings access.
+
+Root causes confirmed in source/runtime: the saved General/alwaysOnTop value was 1; the AHK WinMinimize dispatch used g_webGui without declaring it global, so the existing UI control could not reach the window; no hide-to-tray control/menu existed. The migrated profile already had Radar/poeOnly=1.
+
+Changed app version to 0.45.13.10. The panel now starts without forced topmost and defaults to not always-on-top; game overlays default to PoE-only. The custom panel has distinct taskbar-minimize and tray-hide buttons; the tray menu restores the panel on its default Open action and provides Settings and Exit. The Config category is labeled Configurações. The bridge now resolves the main GUI global. AutoPilot and AutoFlask remain disabled.
+
+Validation: scripts/verify-launcher.ps1 passed on .NET 10 with 44 engine, 16 integration, 3 binding, 8 automation-safety, 19 UI tests, MasterBridgeTests, the new PanelWindowTests, and whitespace checks. The new AHK test exercises minimize dispatch, tray hide/restore helpers, and settings routing. The app was packaged to dist/PoE2-Master-20261213-153401 and synced into the existing local test installation. All 20 captured config/profile hashes matched after sync. The one intentional preference change was General/alwaysOnTop=0; the previous INI is backed up as poeformance_config.ini.before-window-controls-20261213-153517.bak. AutoFlask=0, AutoPilot=0 and Radar/poeOnly=1 remain in the active profile.
+
+Runtime check: installed app 0.45.13.10 is responsive; WS_EX_TOPMOST is false and the loopback API listens on 127.0.0.1:7777. The API returns AutoFlask=0 and AutoPilot=0. PoE2 was not running, so game connection was 0 and overlay visibility in a real zone remains unverified. Do not activate input automation.
+
+Pending live acceptance: user needs to sign in to Steam manually, open a character in a town/hideout, and reply pronto. Then query game_state/entities and verify overlays while the game is foreground and hidden after alt-tab. If monitor remains disconnected, ask the user to activate the explicit monitor button in PoE2 Master. Keep AutoFlask and AutoPilot off. Verification record: logs/verification/2026-12-13-panel-window-controls/verification.md.
 
 ## Review corrections for development merge — app 0.45.13.9
 

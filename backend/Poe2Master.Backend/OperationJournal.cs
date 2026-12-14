@@ -132,6 +132,12 @@ public sealed class OperationJournal
             foreach (var module in _modules.Values)
                 Append(module.Status == "error" ? "error" : "warning", module.Id, module.Message);
             Append("error", failed, SafeMessage(error.Message));
+            var diagnostic = error.ToString();
+            if (error.Data["bundlePath"] is string bundlePath)
+                diagnostic += Environment.NewLine + "Bundle: " + bundlePath;
+            if (error.Data["gameFile"] is string gameFile)
+                diagnostic += Environment.NewLine + "Game file: " + gameFile;
+            Append("diagnostic", failed, SafeMessage(diagnostic));
             WriteProgress("error");
             return new("error", _modules.Values.ToArray(), failed, LogPath);
         }
@@ -159,7 +165,18 @@ public sealed class OperationJournal
         var target = Path.Combine(_directory, "progress.json");
         var temp = target + ".tmp";
         File.WriteAllText(temp, JsonSerializer.Serialize(snapshot, Engine.Json));
-        File.Move(temp, target, true);
+        // The AHK poller may briefly hold progress.json open while reading it. Windows
+        // denies replacement without FILE_SHARE_DELETE; retry until that read finishes.
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                File.Move(temp, target, true);
+                return;
+            }
+            catch (IOException) when (File.Exists(target) && attempt < 50) { Thread.Sleep(20); }
+            catch (UnauthorizedAccessException) when (File.Exists(target) && attempt < 50) { Thread.Sleep(20); }
+        }
     }
 
     private sealed class InlineProgress<T>(Action<T> report) : IProgress<T>

@@ -1,4 +1,17 @@
-/* Reuse the launcher's compact graphite / slate / blue palette in the game panel. */
+/* One shared palette for the launcher and every panel in the same WebView. */
+body.poe2-master-theme {
+  --bg:#17181a;--surface:#202226;--surface-hover:#25282d;--border:#34373d;
+  --accent:#a8c7fa;--accent-soft:#283449;--text:#dce2eb;--subtext:#9cabc1;
+  color:var(--text);font-family:system-ui,"Segoe UI",sans-serif;
+}
+body.poe2-master-theme ::selection {background:#385276;color:#fff}
+body.poe2-master-theme :focus-visible {outline:2px solid var(--accent)!important;outline-offset:2px}
+body.poe2-master-theme button,
+body.poe2-master-theme input,
+body.poe2-master-theme select,
+body.poe2-master-theme textarea {font-family:system-ui,"Segoe UI",sans-serif}
+
+/* Reuse that palette and component language throughout the secondary panel. */
 body.master-game-theme {
   --bg:#17181a; --surface:#202226; --surface2:#25282d; --border:#34373d;
   --accent:#a8c7fa; --text:#dce2eb; --subtext:#9cabc1;
@@ -109,3 +122,211 @@ body.master-game-theme .cfg-desc,
 body.master-game-theme .hint,
 body.master-game-theme .subtext {color:#9cabc1!important}
 body.master-game-theme #master-return {background:#a8c7fa!important;color:#111722!important}
+
+/* Bring the secondary panel closer to the main launcher card layout. */
+body.master-game-theme #master-return {
+  display:inline-flex!important;align-items:center;gap:7px;margin:10px 12px 0;
+  border:1px solid #34373d!important;border-radius:7px!important;padding:8px 12px!important;
+  background:#202226!important;color:#dce2eb!important;font:600 12px system-ui,"Segoe UI",sans-serif!important;
+}
+body.master-game-theme #master-return:hover {background:#283449!important;border-color:#a8c7fa!important}
+body.master-game-theme #topbar {padding:8px 12px!important;border-bottom:1px solid #34373d!important;gap:10px!important}
+body.master-game-theme #cat-bar {padding:4px 12px!important;border-bottom:1px solid #34373d!important}
+body.master-game-theme #tab-bar {background:#17181a!important;border-bottom:1px solid #34373d!important}
+body.master-game-theme .subtab-row {padding:3px 12px!important;gap:4px!important}
+body.master-game-theme .subtab-row .tab {
+  border:1px solid transparent!important;border-radius:6px!important;padding:7px 10px!important;
+  text-transform:none!important;letter-spacing:.02em!important;font-size:12px!important;
+}
+body.master-game-theme .subtab-row .tab.active {background:#283449!important;border-color:#526986!important;color:#e5eeff!important}
+body.master-game-theme #content {padding:12px!important}
+body.master-game-theme .tab-panel.active {
+  border:1px solid #34373d!important;border-radius:8px!important;padding:12px!important;
+  background:#17181a!important;box-shadow:none!important;
+}
+body.master-game-theme .cfg-scroll {padding:0!important}
+body.master-game-theme .cfg-section {
+  margin:0 0 10px!important;padding:10px 12px!important;border:1px solid #34373d!important;
+  border-radius:8px!important;background:#202226!important;box-shadow:none!important;
+}
+body.master-game-theme .cfg-header {
+  color:#dce2eb!important;font:600 14px/1.35 system-ui,"Segoe UI",sans-serif!important;
+  letter-spacing:0!important;text-shadow:none!important;border-color:#34373d!important;
+}
+body.master-game-theme .cfg-section details summary::after {
+  width:6px;height:6px;background:#a8c7fa!important;box-shadow:none!important;
+}
+body.master-game-theme .cfg-section details:not([open]) summary::after {background:#8a96a8!important}
+body.master-game-theme .cfg-section > details > summary {border-color:#34373d!important}
+body.master-game-theme .cfg-row {padding:8px 0!important;border-bottom:1px solid #2b2e34!important}
+body.master-game-theme .cfg-row:last-child {border-bottom:0!important}
+body.master-game-theme .cfg-label,
+body.master-game-theme .cfg-row label {color:#dce2eb!important;font:12px/1.4 system-ui,"Segoe UI",sans-serif!important}
+body.master-game-theme .cfg-help {font-size:11px!important;line-height:1.5!important;opacity:1!important;padding:4px 0 8px!important}
+body.master-game-theme .cfg-subsection {padding:8px 0 0!important}
+body.master-game-theme .hk-group,
+body.master-game-theme .hk-card,
+body.master-game-theme .loot-card,
+body.master-game-theme .alert-card {
+  border:1px solid #34373d!important;border-radius:8px!important;padding:10px 12px!important;
+  margin:0 0 10px!important;background:#202226!important;box-shadow:none!important;
+}
+body.master-game-theme .hk-group-head {border-color:#34373d!important}
+body.master-game-theme .hk-group-name,
+body.master-game-theme .hk-card-name {color:#dce2eb!important;font-family:system-ui,"Segoe UI",sans-serif!important}
+body.master-game-theme .cfg-status,
+body.master-game-theme .hk-status,
+body.master-game-theme .loot-status {color:#9cabc1!important}
+body.master-game-theme button:not(.wm-btn):not(.tab),
+body.master-game-theme select,
+body.master-game-theme input:not([type="checkbox"]):not([type="radio"]),
+body.master-game-theme textarea {
+  border-radius:6px!important;min-height:30px;
+}
+body.master-game-theme button:not(.wm-btn):not(.tab):active {transform:translateY(1px)}
+body.master-game-theme :focus-visible {outline-color:#a8c7fa!important}
+
+/* Shared surfaces for every category: Game, RE, Data, Config and Hotkeys. */
+body.master-game-theme .tab-panel.active {color:#dce2eb!important}
+body.master-game-theme .tab-panel.active > h1,
+body.master-game-theme .tab-panel.active > h2,
+body.master-game-theme .tab-panel.active > h3,
+body.master-game-theme .tab-panel.active > .section-title,
+body.master-game-theme .tab-panel.active > .cfg-header {margin-top:0}
+body.master-game-theme #content :is(h1,h2,h3,h4,p,label,button,input,select,textarea,th,td,.cat,.tab,.pill,.section-title,.panel-title,.card-title,.cfg-header,.cfg-label,.al-cap,.hk-cap,.re-label) {
+  font-family:system-ui,"Segoe UI",sans-serif!important;
+}
+body.master-game-theme #content :is(pre,code,kbd,.dis-hex,.dis-adr) {font-family:Consolas,"Cascadia Mono",monospace!important}
+body.master-game-theme #content :is(.cfg-help,.cfg-desc,.al-desc,.hk-hint,.hint,.subtext,.no-data-msg,.uib-empty,.hk-empty) {color:#9cabc1!important}
+body.master-game-theme .ent-junkbox,
+body.master-game-theme .ent-junk-custom,
+body.master-game-theme .al-item,
+body.master-game-theme .al-line,
+body.master-game-theme .al-field,
+body.master-game-theme .dis-section,
+body.master-game-theme .re-result,
+body.master-game-theme .re-row,
+body.master-game-theme .uib-panel-hdr,
+body.master-game-theme .wl-wrap,
+body.master-game-theme .inv-toolbar,
+body.master-game-theme .tsv-toolbar,
+body.master-game-theme .tsv-table-wrap,
+body.master-game-theme .tree-toolbar,
+body.master-game-theme .tree-filter {
+  color:#dce2eb!important;background:#202226!important;border-color:#34373d!important;
+  border-radius:7px!important;box-shadow:none!important;text-shadow:none!important;
+}
+body.master-game-theme .filter-row,
+body.master-game-theme .hk-toolbar,
+body.master-game-theme .wl-toolbar,
+body.master-game-theme .inv-toolbar,
+body.master-game-theme .tsv-toolbar,
+body.master-game-theme .tree-toolbar,
+body.master-game-theme .re-toolbar,
+body.master-game-theme .dis-toolbar {
+  color:#cbd5e1!important;background:#202226!important;border-color:#34373d!important;
+  border-radius:7px!important;
+}
+body.master-game-theme .filter-pill,
+body.master-game-theme .inv-tog-pill,
+body.master-game-theme .tree-tbtn,
+body.master-game-theme .hk-btn,
+body.master-game-theme .cfg-btn,
+body.master-game-theme .uib-btn,
+body.master-game-theme .tsv-pg-btn,
+body.master-game-theme .hk-num-btn {
+  color:#cbd5e1!important;background:#202226!important;border:1px solid #34373d!important;
+  border-radius:6px!important;box-shadow:none!important;text-shadow:none!important;
+}
+body.master-game-theme .filter-pill:hover,
+body.master-game-theme .inv-tog-pill:hover,
+body.master-game-theme .tree-tbtn:hover,
+body.master-game-theme .hk-btn:hover,
+body.master-game-theme .cfg-btn:hover,
+body.master-game-theme .uib-btn:hover,
+body.master-game-theme .tsv-pg-btn:hover,
+body.master-game-theme .hk-num-btn:hover {color:#e5eeff!important;background:#283449!important;border-color:#7fa8e8!important}
+body.master-game-theme .filter-pill.active,
+body.master-game-theme .inv-tog-pill.active,
+body.master-game-theme .tree-tbtn.active {color:#e5eeff!important;background:#283449!important;border-color:#7fa8e8!important}
+body.master-game-theme .no-data-msg,
+body.master-game-theme .uib-empty,
+body.master-game-theme .hk-empty,
+body.master-game-theme .buff-empty,
+body.master-game-theme .tsv-info,
+body.master-game-theme .tsv-page-info,
+body.master-game-theme .tsv-gen-status,
+body.master-game-theme .dis-status,
+body.master-game-theme .al-desc,
+body.master-game-theme .cfg-desc,
+body.master-game-theme .hk-hint {color:#9cabc1!important}
+body.master-game-theme .al-cap,
+body.master-game-theme .hk-cap,
+body.master-game-theme .uib-panel-hdr,
+body.master-game-theme .dis-section > h3,
+body.master-game-theme .re-label {color:#dce2eb!important;font-family:system-ui,"Segoe UI",sans-serif!important}
+body.master-game-theme table,
+body.master-game-theme th,
+body.master-game-theme td {border-color:#34373d!important;color:#cbd5e1}
+body.master-game-theme th {background:#202226!important;color:#dce2eb!important;font-family:system-ui,"Segoe UI",sans-serif!important}
+body.master-game-theme tr:nth-child(even) {background:#1c1e21!important}
+body.master-game-theme tr:hover {background:#252b34!important}
+body.master-game-theme .lt-green,
+body.master-game-theme .pill.connected {color:#4ade80!important}
+body.master-game-theme .lt-red,
+body.master-game-theme .danger {color:#f87171!important}
+body.master-game-theme .warning,
+body.master-game-theme .lt-dim {color:#fbbf24!important}
+body.master-game-theme dialog,
+body.master-game-theme .modal,
+body.master-game-theme [role="dialog"] {
+  color:#dce2eb!important;background:#202226!important;border:1px solid #4b5563!important;
+  border-radius:9px!important;box-shadow:0 18px 48px #0009!important;font-family:system-ui,"Segoe UI",sans-serif!important;
+}
+body.master-game-theme dialog::backdrop,
+body.master-game-theme .modal-backdrop {background:#000a!important;backdrop-filter:blur(3px)}
+body.master-game-theme .danger {border-color:#7f3642!important;background:#382126!important}
+body.master-game-theme .danger:hover {border-color:#ef7b8e!important;background:#49242d!important}
+body.master-game-theme .toggle-slider {box-shadow:none!important}
+@media(max-width:700px) {
+  body.master-game-theme #content {padding:8px!important}
+  body.master-game-theme .tab-panel.active {padding:9px!important}
+  body.master-game-theme .cfg-section {padding:9px!important}
+  body.master-game-theme .subtab-row {overflow-x:auto!important}
+}
+
+body.master-home #master-live-setup {display:none!important}
+body.master-game-theme #master-live-setup {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px 14px;align-items:center;
+  margin:7px 10px;padding:9px 12px;border:1px solid #34373d;border-radius:8px;
+  background:#202226;color:#dce2eb;font:12px/1.4 system-ui,"Segoe UI",sans-serif
+}
+body.master-game-theme .master-live-head {display:flex;align-items:center;justify-content:space-between;gap:14px;min-width:0}
+body.master-game-theme .master-live-copy {display:grid;gap:2px;min-width:0}
+body.master-game-theme .master-live-copy strong {font-size:13px;color:#dce2eb}
+body.master-game-theme #master-live-status {font-weight:650;color:#a8c7fa}
+body.master-game-theme #master-live-status[data-state="connected"] {color:#7de3a1}
+body.master-game-theme #master-live-status[data-state="waiting"],
+body.master-game-theme #master-live-status[data-state="paused"] {color:#f5c66a}
+body.master-game-theme #master-live-status[data-state="off"] {color:#9cabc1}
+body.master-game-theme #master-live-hint {color:#9cabc1;font-size:11px}
+body.master-game-theme #master-live-enable {
+  flex:none;border:1px solid #7297d3;border-radius:6px;padding:7px 11px;
+  color:#111827;background:#a8c7fa;font:600 12px system-ui,"Segoe UI",sans-serif;cursor:pointer
+}
+body.master-game-theme #master-live-enable:hover:not(:disabled) {background:#c2d8ff}
+body.master-game-theme #master-live-enable:disabled {color:#9cabc1;background:#25282d;border-color:#34373d;cursor:default}
+body.master-game-theme .master-live-options {grid-column:1/-1;border-top:1px solid #34373d;padding-top:6px}
+body.master-game-theme .master-live-options summary {width:max-content;color:#a8c7fa;cursor:pointer;font-size:11px}
+body.master-game-theme .master-live-toggles {display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 2px 1px}
+body.master-game-theme .master-live-toggles label {display:inline-flex;align-items:center;gap:5px;color:#c9d4e4;font-size:11px;cursor:pointer}
+body.master-game-theme .master-live-toggles input {accent-color:#8aaefa}
+body.master-game-theme .master-live-toggles input:indeterminate {accent-color:#f5c66a}
+@media (max-width:700px) {
+  body.master-game-theme #master-live-setup {grid-template-columns:1fr;margin:6px;padding:8px}
+  body.master-game-theme .master-live-head {align-items:flex-start;flex-direction:column}
+  body.master-game-theme #master-live-enable {align-self:flex-start}
+}
+body.master-game-theme #topbar-logo {display:none!important}
+body.master-game-theme #master-return {display:none!important}
+body.master-game-theme .bar-marker {display:none!important}

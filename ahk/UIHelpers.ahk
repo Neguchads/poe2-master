@@ -140,6 +140,31 @@ BuildHotkeyLegendText()
     )
 }
 
+; Shows the main panel from the taskbar or notification area.
+ShowMainWindow(*)
+{
+    global g_webGui
+    if !IsObject(g_webGui)
+        return
+    try g_webGui.Show()
+    try WinActivate("ahk_id " g_webGui.Hwnd)
+}
+
+; Hides only the control panel; the tray menu keeps a restore path available.
+HideMainWindowToTray(*)
+{
+    global g_webGui
+    if IsObject(g_webGui)
+        try g_webGui.Hide()
+}
+
+; Opens the visible configuration category from either the panel or tray.
+OpenMainWindowSettings(*)
+{
+    ShowMainWindow()
+    SetTimer(() => WebViewExec("switchCategory('config')"), -250)
+}
+
 ; Pushes the current toggle states to the WebView header area.
 UpdateActionButtonLabels()
 {

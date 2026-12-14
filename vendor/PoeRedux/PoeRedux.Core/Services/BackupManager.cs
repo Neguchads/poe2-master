@@ -227,6 +227,21 @@ public sealed class BackupStore
         entry.Original ??= original;
     }
 
+    /// <summary>
+    /// Records a restored file as a possible on-disk version before saving the index. The old written hashes
+    /// are retained too, so a partial/denied index save can be retried for bundles still holding patched data.
+    /// Call <see cref="RecordOriginal"/> only after the index save succeeds.
+    /// </summary>
+    public void RecordRestorePending(string path, string restored)
+    {
+        if (_entries.GetValueOrDefault(path) is not { } entry)
+            return;
+        entry.Written.Remove(restored);
+        entry.Written.Insert(0, restored);
+        if (entry.Written.Count > KeptWrites)
+            entry.Written.RemoveRange(KeptWrites, entry.Written.Count - KeptWrites);
+    }
+
     /// <summary>Drops the hash of the write before the last one; called once the index with the last write is saved.</summary>
     public void KeepLatestWrites()
     {

@@ -58,6 +58,7 @@ dev/
 **/obj/
 backend/publish/
 dist/
+state/
 runtime/
 profiles/
 *.user

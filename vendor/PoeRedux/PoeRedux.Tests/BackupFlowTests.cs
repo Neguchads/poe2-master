@@ -35,7 +35,7 @@ public class BackupFlowTests
     }
 
     [Fact]
-    public void ApplyThenRestore_GivesBackEveryOriginalByte()
+    public void ApplyThenRestore_GivesBackEveryOriginalByte_AndKeepsRecoveryBackup()
     {
         var original = Files();
         using var game = new SyntheticGame(original);
@@ -48,7 +48,8 @@ public class BackupFlowTests
         var restored = Restore(game);
         Assert.Equal(4, restored.FilesRestored);
         Assert.Equal(original, game.ReadAll());
-        Assert.False(BackupStore.HasBackup(Game));
+        Assert.True(BackupStore.HasBackup(Game));
+        Assert.NotEmpty(BackupStore.GetArchives(Game));
     }
 
     [Fact]
@@ -164,5 +165,22 @@ public class BackupFlowTests
 
         Assert.Equal([camera], result.PatchesThatFoundNothing);
         Assert.Equal(0, result.FilesWritten);
+    }
+    [Fact]
+    public void InterruptedIndexRestoreCanBeRetriedFromThePreservedOriginal()
+    {
+        const string path = "metadata/ui/loadingstate/loadingscreen.ui";
+        var original = SyntheticGame.Utf16("<DEFINITIONS>\r\nbegin Frame\r\n\tid = x;\r\nend\r\n");
+        using var game = new SyntheticGame(new Dictionary<string, byte[]> { [path] = original });
+        game.Use(index => PatchRunner.Run(index, [new LoadingScreen()], PoeGame.PoE2));
+
+        var pending = BackupStore.Open(PoeGame.PoE2);
+        pending.RecordRestorePending(path, BackupStore.Hash(original));
+        pending.Save();
+        pending.CloseArchives();
+
+        game.Use(index => PatchRunner.Restore(index, PoeGame.PoE2), parsePaths: false);
+        Assert.Equal(original, game.ReadAll()[path]);
+        Assert.True(BackupStore.HasBackup(PoeGame.PoE2));
     }
 }

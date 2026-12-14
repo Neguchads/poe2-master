@@ -16,7 +16,21 @@ public sealed record Selection(string Id, JsonObject? Settings = null, Dictionar
 public static class Engine
 {
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    public static string StateRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "poe2-master", "installs");
+    public static string AppRoot
+    {
+        get
+        {
+            var configured = Environment.GetEnvironmentVariable("POE2_MASTER_HOME");
+            if (!string.IsNullOrWhiteSpace(configured)) return Path.GetFullPath(configured);
+
+            for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+                if (File.Exists(Path.Combine(directory.FullName, "InGameStateMonitor.ahk"))) return directory.FullName;
+
+            throw new DirectoryNotFoundException("Could not locate the PoE2 Master folder; set POE2_MASTER_HOME.");
+        }
+    }
+
+    public static string StateRoot => Path.Combine(AppRoot, "state", "installs");
 
     // A stable installation identity prevents restoring a different copy's originals.
     public static string InstallId(string index) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(index).ToUpperInvariant())))[..24];

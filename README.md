@@ -4,7 +4,7 @@
 
 **A modern AutoHotkey v2 toolset for *Path of Exile 2* — overlays, automation, reverse-engineering workbench, and GGPK-level map reveal in one place.**
 
-![Version](https://img.shields.io/badge/version-v0.45.13.9-blue)
+![Version](https://img.shields.io/badge/version-v0.45.13.46-blue)
 ![Build](https://img.shields.io/badge/build-stable-green)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 ![Language](https://img.shields.io/badge/language-AutoHotkey%20v2-orange)
@@ -16,7 +16,7 @@
 
 ## Unified launcher (development branch)
 
-`Launcher.cmd` opens a compact Redux-inspired workspace containing tiny-compatible options, PoeRedux patches and the existing PoEformance panels in one window. Every patch and live feature starts OFF; monitoring is explicit through **Ativar monitor**, and connection is reported separately in PoEformance. Applying/restoring requires a closed game and a clean migration from other patch writers.
+`Launcher.cmd` opens a compact Redux-inspired workspace containing tiny-compatible options, PoeRedux patches and the existing PoEformance panels in one window. The secondary settings menu is translated to Brazilian Portuguese and appears under **Automation**. Every patch and live feature starts OFF; monitoring is explicit through **Ativar monitor**, and connection is reported separately in PoEformance. Applying/restoring requires a closed game and a clean migration from other patch writers.
 
 The backend is a separate .NET 10 executable with one per-install backup store. It provides camera zoom 1.2–10x, corpse/loading removal, native monster icons, map/interface/scene controls and adapted tiny audio/compact-text options. The AHK host remains MIT; the backend links AGPL dependencies. See [third-party notices](THIRD-PARTY-NOTICES.md), [build/install/removal](docs/poe2/INSTALAR-REMOVER.md), [configuration](docs/poe2/CONFIGURACAO.md) and [acceptance status](docs/poe2/ROADMAP.md).
 
@@ -360,6 +360,8 @@ Two compact-mode tiers kick in as the window narrows: pills shrink at ≤ 1300 p
 ---
 
 ## Installation & Usage
+
+The unified portable launcher is built with `scripts/build-launcher.ps1 -Package` and synchronized with `scripts/sync-portable.ps1`. The sync command updates `dist/portable` and the desktop shortcut while preserving user data. Settings, logs and patch backups stay beside the mod under `dist/portable`; no application data is written to AppData. See [`docs/poe2/INSTALAR-REMOVER.md`](docs/poe2/INSTALAR-REMOVER.md) for migration and restore steps.
 
 ```bash
 # Clone (with the LibGGPK3 submodule that ggpk-tools depends on)

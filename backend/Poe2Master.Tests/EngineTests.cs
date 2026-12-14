@@ -12,6 +12,13 @@ using Xunit;
 public class EngineTests
 {
     [Fact]
+    public void PatchStateLivesBesideThePortableApp()
+    {
+        Assert.Equal(Path.GetFullPath(Path.Combine(Engine.AppRoot, "state", "installs")), Engine.StateRoot);
+        Assert.DoesNotContain("AppData", Engine.StateRoot, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void TinyMigratedRulesExistAndRetainExplicitColorChoices()
     {
         var rules = new[] {"monster_life_+%_final_from_map", "map_players_cannot_gain_flask_charges", "map_heist_monster_life_+%_final_from_sextant"};
@@ -155,7 +162,50 @@ public class EngineTests
         Assert.Contains("DisableRendering", SyntheticGame.Text(game.ReadAll()["metadata/monsters/monster.ot"]));
         game.Use(i => PatchRunner.Restore(i,PoeGame.PoE2));
         Assert.Equal(files, game.ReadAll());
-        Assert.False(BackupStore.HasBackup(PoeGame.PoE2));
+        Assert.True(BackupStore.HasBackup(PoeGame.PoE2));
+        Assert.NotEmpty(BackupStore.GetArchives(PoeGame.PoE2));
+    }
+
+    [Fact]
+    public void InterruptedRestoreKeepsBackupHashesForAnotherRestoreAttempt()
+    {
+        const string path = "metadata/effects/spells/example.ao";
+        var original = Encoding.UTF8.GetBytes("original bytes");
+        var patched = Encoding.UTF8.GetBytes("patched bytes");
+        var directory = Path.Combine(Path.GetTempPath(), "poe2-backup-retry-tests", Guid.NewGuid().ToString("N"));
+        var previous = BackupStore.BackupDirectory;
+        try
+        {
+            BackupStore.BackupDirectory = directory;
+            var store = BackupStore.Open(PoeGame.PoE2);
+            using (var session = store.BeginSession())
+            {
+                session.Add(path, original);
+                Assert.True(session.Commit());
+                store.AddArchive(session.ArchivePath);
+            }
+            store.RecordWrite(path, new BackupEntry { Archive = Path.GetFileName(store.Archives[0]), Original = BackupStore.Hash(original) }, BackupStore.Hash(patched));
+            store.Save();
+            store.CloseArchives();
+
+            // Persist a restore hash before the bundle/index save, as PatchRunner does.
+            var pending = BackupStore.Open(PoeGame.PoE2);
+            pending.RecordRestorePending(path, BackupStore.Hash(original));
+            pending.Save();
+            pending.CloseArchives();
+
+            var retry = BackupStore.Open(PoeGame.PoE2);
+            var entry = Assert.IsType<BackupEntry>(retry.Find(path));
+            Assert.True(entry.Wrote(BackupStore.Hash(original)));
+            Assert.True(entry.Wrote(BackupStore.Hash(patched)));
+            Assert.Equal(original, retry.ReadOriginal(path));
+            retry.CloseArchives();
+        }
+        finally
+        {
+            BackupStore.BackupDirectory = previous;
+            if (Directory.Exists(directory)) Directory.Delete(directory, true);
+        }
     }
 
     [Fact]
@@ -190,6 +240,29 @@ public class EngineTests
         Assert.Contains("camera", log);
         Assert.DoesNotContain(privatePath, log);
         Assert.DoesNotContain("9.5", log);
+    }
+
+    [Fact]
+    public async Task OperationJournalRetriesProgressReplacementWhilePollerReadsTheFile()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "poe2-journal-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        var journal = new OperationJournal(directory);
+        journal.Start(new Request("apply", "index", [new("camera")]));
+
+        var reader = File.Open(Path.Combine(directory, "progress.json"), FileMode.Open, FileAccess.Read, FileShare.Read);
+        var releaseReader = Task.Run(async () =>
+        {
+            await Task.Delay(100);
+            reader.Dispose();
+        });
+
+        journal.Progress.Report(new(PatchStage.Patching, 1, 2, "camera"));
+        await releaseReader;
+
+        var progress = JsonNode.Parse(File.ReadAllText(Path.Combine(directory, "progress.json")))!;
+        Assert.Equal("running", progress["status"]!.GetValue<string>());
+        Assert.Equal("camera", progress["currentModuleId"]!.GetValue<string>());
     }
 
     [Fact]

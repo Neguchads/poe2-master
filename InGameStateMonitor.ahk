@@ -50,7 +50,7 @@ When you create new functions, always add a 2-3 line comment beforehand: what th
 When you create new variables, always name them meaningfully and follow the existing general style.
 */
 
-POEFORMANCE_VERSION := "0.45.13.9"
+POEFORMANCE_VERSION := "0.45.13.46"
 
 ; ── WebView2Loader.dll bundling (compiled .exe only) ──────────────────────
 ; Lib/WebView2.ahk loads WebView2Loader.dll via DllCall, with a fallback that
@@ -80,8 +80,14 @@ if A_IsCompiled
     }
 }
 
-; Tray icon
+; Tray icon and recovery actions for the hidden-to-tray state.
 try TraySetIcon(A_ScriptDir "\ui\master-icon.ico")
+A_TrayMenu.Delete()
+A_TrayMenu.Add("&Abrir PoE2 Master", (*) => ShowMainWindow())
+A_TrayMenu.Add("&Configurações", (*) => OpenMainWindowSettings())
+A_TrayMenu.Add()
+A_TrayMenu.Add("S&air", (*) => ExitApp())
+A_TrayMenu.Default := "&Abrir PoE2 Master"
 
 ; ── One-time settings migration (PoE2GameHelper → PoEformance rebrand) ──
 ; The settings file was renamed gamehelper_config.ini → poeformance_config.ini.
@@ -113,7 +119,7 @@ g_lastSnapshotForUi := 0
 g_radarEnabled := true   ; whether radar overlay is active
 g_radarAlpha := 255    ; overlay opacity (0=transparent, 255=opaque)
 g_overlayStatusTextEnabled := true   ; show automation status block on game overlay
-g_overlayPoeOnly := false   ; restrict play overlays to the PoE2 window only (hide while our own tool is focused)
+g_overlayPoeOnly := true   ; keep play overlays inside the PoE2 window by default
 g_cfgOpenSections := "status,overview,toggles,autoflask,radar,entities,actions,al-conditions,al-timing,al-output"  ; comma-separated open detail sections
 g_overlayManager := 0   ; OverlayManager — owns all overlays; built in LoadOverlaySystem()
 g_radarOverlay := 0   ; reference to the manager-owned RadarOverlay (set in LoadOverlaySystem)
@@ -156,7 +162,7 @@ g_patchMaintPending := ""    ; maintenance request queued until the WebView is r
 g_patchMaintBusy := false    ; true while GGPK extraction runs (auto-refresh dedup guard)
 g_bridge := 0
 g_webGui := 0
-g_alwaysOnTop := true   ; main window AoT — toggle via header pin button
+g_alwaysOnTop := false  ; main window stays behind other apps unless pinned
 g_selectedNodePath := ""
 g_flaskConfigPath := A_MyDocuments "\My Games\Path of Exile 2\poe2_production_Config.ini"
 g_flaskKeyBySlot := Map(1, "1", 2, "2", 3, "3", 4, "4", 5, "5")
@@ -396,7 +402,9 @@ if !g_launcherOnly
 }
 
 ; ── WebViewGui ────────────────────────────────────────────────────────────────
-g_webGui := WebViewGui("+AlwaysOnTop +Resize -Caption +Border", "PoE2 Master", , { DefaultWidth: g_winW, DefaultHeight: g_winH })
+g_webViewDataDir := A_ScriptDir "\state\webview2"
+DirCreate(g_webViewDataDir)
+g_webGui := WebViewGui("+Resize -Caption +Border", "PoE2 Master", , { DefaultWidth: g_winW, DefaultHeight: g_winH, DataDir: g_webViewDataDir })
 
 ; Override WebViewToo's compiled-mode behaviour.
 ; The library auto-calls BrowseExe() when A_IsCompiled is true, which sets
@@ -435,9 +443,8 @@ WinMove(g_winX, g_winY, g_winW, g_winH, "ahk_id " g_webGui.Hwnd)
 if g_winMaximized
     g_webGui.Maximize()
 
-; Apply persisted AlwaysOnTop AFTER Show — calling WinSetAlwaysOnTop on
-; a not-yet-shown window is a silent no-op, which left the WS_EX_TOPMOST
-; from the +AlwaysOnTop creation flag in place regardless of preference.
+; Apply the saved pin preference only after Show; the main panel is never
+; forced above other applications by its initial window style.
 try WinSetAlwaysOnTop(g_alwaysOnTop ? 1 : 0, "ahk_id " g_webGui.Hwnd)
 
 ; Save window geometry on exit and after move/resize
@@ -472,9 +479,14 @@ try
 }
 
 ; JS→AHK: page posts JSON {method, args} via window.chrome.webview.postMessage(...)
-; AHK→JS: WebViewExec() calls ExecuteScriptAsync()
+; AHK→JS data: the trusted page reads the atomic state through the exposed host object.
 ; NavigationCompleted fires when the page finishes loading → trigger initial data push.
 MasterInit() ; initialize job state before WebView callbacks can dispatch
+; Host-to-page postMessage delivery is required for launcher data and updates.
+; Explicitly enable it before navigation; the wrapper does not throw for a
+; failed HRESULT unless requested.
+g_webGui.Control.IsWebMessageEnabled := true
+MasterBridgeTrace("web-message-enabled " g_webGui.Control.IsWebMessageEnabled)
 g_webGui.Control.WebMessageReceived(OnWebMessage)
 g_webGui.Control.NavigationCompleted(OnNavigationCompleted)
 
